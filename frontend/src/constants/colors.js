@@ -1,0 +1,7 @@
+export {
+  BASE_COLORS,
+  CHART_COLORS,
+  EVENT_COLORS,
+  NOTIFICATION_COLORS,
+  VUETIFY_THEME_COLORS,
+} from '@/assets/base/colors'

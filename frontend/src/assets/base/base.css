@@ -1,0 +1,56 @@
+@import './colors.css';
+
+/* ==========================================================================
+   GLOBAL ROOT REM SCALE: 1rem = 14px
+   This is the single root font-size definition in px across the application.
+   All other spacing, typography, layout, and component sizing use rem.
+   ========================================================================== */
+html {
+  font-size: 14px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  min-height: 100vh;
+  color: var(--color-text);
+  background: var(--color-bg);
+  transition:
+    color 0.25s ease,
+    background-color 0.25s ease;
+  line-height: 1.6;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Refined thin scrollbars aligned with the Slate palette */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-slate-300) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 0.4286rem;
+  height: 0.4286rem;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--color-slate-300);
+  border-radius: 71.3571rem;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-slate-400);
+}

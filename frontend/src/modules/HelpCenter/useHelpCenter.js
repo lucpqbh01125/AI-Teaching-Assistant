@@ -1,0 +1,130 @@
+import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { APP_ICONS } from '@/constants'
+import ToastService from '@/services/toast.service'
+
+/**
+ * Single-responsibility composable for Help Center catalog, FAQ search, and contact form.
+ */
+export function useHelpCenter() {
+  const { t } = useI18n()
+
+  const searchQuery = ref('')
+  const openFaqIds = ref(new Set(['q1']))
+
+  const popularTopics = computed(() => [
+    t('helpCenter.topics.gettingStarted'),
+    t('helpCenter.topics.documents'),
+    t('helpCenter.topics.calendar'),
+    t('helpCenter.topics.security'),
+  ])
+
+  const helpCards = computed(() => [
+    {
+      id: 'getting-started',
+      tone: 'blue',
+      icon: APP_ICONS.ROCKET,
+      title: t('helpCenter.cards.gettingStartedTitle'),
+      description: t('helpCenter.cards.gettingStartedDesc'),
+    },
+    {
+      id: 'account',
+      tone: 'indigo',
+      icon: APP_ICONS.MANAGE_ACCOUNTS,
+      title: t('helpCenter.cards.accountTitle'),
+      description: t('helpCenter.cards.accountDesc'),
+    },
+    {
+      id: 'faq',
+      tone: 'emerald',
+      icon: APP_ICONS.BUILD,
+      title: t('helpCenter.cards.faqTitle'),
+      description: t('helpCenter.cards.faqDesc'),
+    },
+    {
+      id: 'privacy',
+      tone: 'amber',
+      icon: APP_ICONS.SHIELD,
+      title: t('helpCenter.cards.privacyTitle'),
+      description: t('helpCenter.cards.privacyDesc'),
+    },
+    {
+      id: 'updates',
+      tone: 'purple',
+      icon: APP_ICONS.BELL,
+      title: t('helpCenter.cards.updatesTitle'),
+      description: t('helpCenter.cards.updatesDesc'),
+    },
+    {
+      id: 'report',
+      tone: 'rose',
+      icon: APP_ICONS.REPORT,
+      title: t('helpCenter.cards.reportTitle'),
+      description: t('helpCenter.cards.reportDesc'),
+    },
+  ])
+
+  const faqs = computed(() => [
+    { id: 'q1', question: t('helpCenter.faq.q1'), answer: t('helpCenter.faq.a1'), isOpen: openFaqIds.value.has('q1') },
+    { id: 'q2', question: t('helpCenter.faq.q2'), answer: t('helpCenter.faq.a2'), isOpen: openFaqIds.value.has('q2') },
+    { id: 'q3', question: t('helpCenter.faq.q3'), answer: t('helpCenter.faq.a3'), isOpen: openFaqIds.value.has('q3') },
+    { id: 'q4', question: t('helpCenter.faq.q4'), answer: t('helpCenter.faq.a4'), isOpen: openFaqIds.value.has('q4') },
+    { id: 'q5', question: t('helpCenter.faq.q5'), answer: t('helpCenter.faq.a5'), isOpen: openFaqIds.value.has('q5') },
+  ])
+
+  const filteredHelpCards = computed(() => {
+    const q = searchQuery.value.trim().toLowerCase()
+    if (!q) return helpCards.value
+    return helpCards.value.filter(
+      (card) => card.title.toLowerCase().includes(q) || card.description.toLowerCase().includes(q)
+    )
+  })
+
+  const filteredFaqs = computed(() => {
+    const q = searchQuery.value.trim().toLowerCase()
+    if (!q) return faqs.value
+    return faqs.value.filter(
+      (faq) => faq.question.toLowerCase().includes(q) || faq.answer.toLowerCase().includes(q)
+    )
+  })
+
+  const toggleFaq = (id) => {
+    const next = new Set(openFaqIds.value)
+    if (next.has(id)) {
+      next.delete(id)
+    } else {
+      next.add(id)
+    }
+    openFaqIds.value = next
+  }
+
+  const contactForm = ref({
+    name: '',
+    email: '',
+    message: '',
+  })
+
+  const submitContactForm = () => {
+    if (
+      !contactForm.value.name.trim() ||
+      !contactForm.value.email.trim() ||
+      !contactForm.value.message.trim()
+    ) {
+      ToastService.error(t('helpCenter.contact.fillAllFields'))
+      return
+    }
+
+    contactForm.value = { name: '', email: '', message: '' }
+    ToastService.success(t('helpCenter.contact.thankYou'))
+  }
+
+  return {
+    searchQuery,
+    popularTopics,
+    filteredHelpCards,
+    filteredFaqs,
+    contactForm,
+    toggleFaq,
+    submitContactForm,
+  }
+}

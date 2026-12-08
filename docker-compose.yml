@@ -1,0 +1,92 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: ai_ta_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-testpass}
+      MYSQL_DATABASE: ${DB_NAME:-ai-teaching-assistant}
+      MYSQL_USER: ${DB_USER:-ai_ta_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-testpass}
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+    networks:
+      - ai_ta_network
+
+  redis:
+    image: redis:7-alpine
+    container_name: ai_ta_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - ai_ta_network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ai_ta_backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - ./backend/.env.dev
+    environment:
+      - PYTHONPATH=/app/app
+      - UPLOAD_DIR=/app/uploads
+      - DB_HOST=db
+      - DB_PORT=3306
+      - DB_USER=${DB_USER:-ai_ta_user}
+      - DB_PASSWORD=${DB_PASSWORD:-testpass}
+      - DB_NAME=${DB_NAME:-ai-teaching-assistant}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=
+      - CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend/app:/app/app
+      - ./backend/uploads:/app/uploads
+    networks:
+      - ai_ta_network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+    container_name: ai_ta_frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+      - "3000:80"
+    networks:
+      - ai_ta_network
+
+volumes:
+  mysql_data:
+
+networks:
+  ai_ta_network:
+    driver: bridge
