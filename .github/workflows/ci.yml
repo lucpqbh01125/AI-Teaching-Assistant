@@ -45,6 +45,6 @@ jobs:
           cache: "pip"
           cache-dependency-path: backend/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
-      - run: ruff check app tests
       - run: alembic upgrade head && alembic downgrade base && alembic upgrade head
       - run: pytest --cov=app --cov-report=term-missing
+      - run: ruff check --output-format=github app tests
