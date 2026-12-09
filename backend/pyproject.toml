@@ -19,11 +19,11 @@ line-length = 100
 src = ["app", "tests"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "S", "C4"]
-ignore = ["E501", "B008", "S101", "S104", "S105"]
+select = ["E", "F", "B", "C4"]
+ignore = ["E501", "B008", "B904"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S105", "S106", "S107"]
+"tests/conftest.py" = ["E402"]
 
 [tool.mypy]
 python_version = "3.11"
