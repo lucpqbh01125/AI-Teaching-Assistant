@@ -64,7 +64,8 @@ async def lifespan(_: FastAPI):
         stop_scheduler(wait=True)
         await close_http_client()
         close_redis()
-        engine.dispose()
+        if settings.ENVIRONMENT != "testing":
+            engine.dispose()
 
 
 _hide_docs = settings.ENVIRONMENT in {"production", "staging"}

@@ -46,5 +46,17 @@ jobs:
           cache-dependency-path: backend/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
       - run: alembic upgrade head && alembic downgrade base && alembic upgrade head
-      - run: pytest --cov=app --cov-report=term-missing
-      - run: ruff check --output-format=github app tests
+      - name: Run pytest with coverage
+        run: |
+          set +e
+          pytest --cov=app --cov-report=term-missing --tb=short 2>&1 | tee pytest.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ]; then
+            grep -E "^(FAILED|ERROR|E   )" pytest.log | head -n 30 | while IFS= read -r line; do
+              echo "::error title=pytest::$line"
+            done
+            exit "$rc"
+          fi
+      - name: Run Ruff lint
+        if: always()
+        run: ruff check --output-format=github app tests

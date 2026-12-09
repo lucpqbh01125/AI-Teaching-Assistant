@@ -420,6 +420,7 @@ def test_invalid_bearer_on_reminder_returns_401_not_403(client):
     res = client.post(
         "/reminder/process",
         headers={"Authorization": "Bearer invalid.jwt.token"},
+        json={"title": "Auth Check", "start_time": utc_now().isoformat()},
     )
     assert res.status_code == 401
 
