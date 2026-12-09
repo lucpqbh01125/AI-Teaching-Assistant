@@ -265,7 +265,7 @@ class FolderRepository(BaseRepository[Folder], FolderRepositoryInterface):
             if not folder_ids:
                 return {}
             query = query.filter(Document.folder_id.in_(list(folder_ids)))
-        return {fid: count for fid, count in query.group_by(Document.folder_id).all()}
+        return dict(query.group_by(Document.folder_id).all())
 
     def get_document_sizes_by_folder(self, owner_id: int) -> Dict[int, int]:
         rows = (
@@ -299,7 +299,7 @@ class FolderRepository(BaseRepository[Folder], FolderRepositoryInterface):
             if not parent_ids:
                 return {}
             query = query.filter(Folder.parent_id.in_(list(parent_ids)))
-        return {pid: count for pid, count in query.group_by(Folder.parent_id).all()}
+        return dict(query.group_by(Folder.parent_id).all())
 
     def list_trash_by_owner(
         self,
