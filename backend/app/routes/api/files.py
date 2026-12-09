@@ -16,7 +16,7 @@ router = APIRouter()
 @router.post("/upload", response_model=FileResponse)
 def upload_file(
     file: UploadFile = File(...),
-    subfolder: Optional[str] = Query(default=None),
+    subfolder: Optional[str] = Query(default=None, max_length=255),
     file_service: FileServiceInterface = Depends(get_file_service),
     current_user: User = Depends(get_current_user),
 ):
@@ -27,7 +27,7 @@ def upload_file(
 
 @router.get("/list", response_model=FileListResponse)
 def get_files(
-    subfolder: Optional[str] = Query(default=None),
+    subfolder: Optional[str] = Query(default=None, max_length=255),
     file_service: FileServiceInterface = Depends(get_file_service),
     current_user: User = Depends(get_current_user),
 ):
@@ -37,7 +37,7 @@ def get_files(
 
 @router.delete("/{file_path:path}", response_model=FileDeleteResponse)
 def remove_file(
-    file_path: str = Path(..., min_length=1),
+    file_path: str = Path(..., min_length=1, max_length=512),
     file_service: FileServiceInterface = Depends(get_file_service),
     current_user: User = Depends(get_current_user),
 ):

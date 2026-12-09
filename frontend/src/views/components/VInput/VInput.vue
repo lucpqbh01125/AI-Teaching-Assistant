@@ -59,6 +59,7 @@
           type="button"
           class="ui-input__action-btn"
           :aria-label="resolvedClearLabel"
+          :title="resolvedClearLabel"
           @click="onClear"
         >
           <VIcon :icon="APP_ICONS.CLOSE" size="0.95rem" />
@@ -69,6 +70,7 @@
           type="button"
           class="ui-input__action-btn"
           :aria-label="showPassword ? resolvedHidePasswordLabel : resolvedShowPasswordLabel"
+          :title="showPassword ? resolvedHidePasswordLabel : resolvedShowPasswordLabel"
           @click="showPassword = !showPassword"
         >
           <VIcon
@@ -104,12 +106,10 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { APP_ICONS } from '@/constants'
 import VIcon from '@/views/components/VIcon/VIcon.vue'
-
-let fieldCounter = 0
 
 const ICON_SIZE_MAP = Object.freeze({
   xs: '0.875rem',
@@ -162,7 +162,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'change', 'focus', 'blur', 'enter', 'clear'])
 
 const { t } = useI18n()
-const generatedId = `v-input-${++fieldCounter}`
+const generatedId = `v-input-${useId()}`
 const inputId = computed(() => props.id || generatedId)
 const inputRef = ref(null)
 const showPassword = ref(false)
@@ -177,10 +177,10 @@ const resolvedRightIcon = computed(() => {
 
 const resolvedClearLabel = computed(() => props.clearLabel || t('common.clear', 'Clear'))
 const resolvedShowPasswordLabel = computed(
-  () => props.showPasswordLabel || t('auth.showPassword', 'Show password')
+  () => props.showPasswordLabel || t('auth.showPassword', 'Show password'),
 )
 const resolvedHidePasswordLabel = computed(
-  () => props.hidePasswordLabel || t('auth.hidePassword', 'Hide password')
+  () => props.hidePasswordLabel || t('auth.hidePassword', 'Hide password'),
 )
 
 const computedType = computed(() => {
@@ -191,16 +191,15 @@ const computedType = computed(() => {
 })
 
 const hasValue = computed(
-  () => props.modelValue !== '' && props.modelValue !== null && props.modelValue !== undefined
+  () => props.modelValue !== '' && props.modelValue !== null && props.modelValue !== undefined,
 )
 const showClearBtn = computed(
-  () => props.clearable && hasValue.value && !props.disabled && !props.readonly
+  () => props.clearable && hasValue.value && !props.disabled && !props.readonly,
 )
 const showPasswordBtn = computed(() => props.passwordToggle && props.type === 'password')
 const rightActionCount = computed(
   () =>
-    (showClearBtn.value ? 1 : 0) +
-    (showPasswordBtn.value ? 1 : resolvedRightIcon.value ? 1 : 0)
+    (showClearBtn.value ? 1 : 0) + (showPasswordBtn.value ? 1 : resolvedRightIcon.value ? 1 : 0),
 )
 
 const onInput = (event) => {
@@ -387,6 +386,11 @@ defineExpose({
 .ui-input__action-btn:hover {
   background: var(--color-surface-subtle);
   color: var(--color-heading);
+}
+
+.ui-input__action-btn:focus-visible {
+  outline: 2px solid var(--color-primary-500);
+  outline-offset: 2px;
 }
 
 .ui-field__message {

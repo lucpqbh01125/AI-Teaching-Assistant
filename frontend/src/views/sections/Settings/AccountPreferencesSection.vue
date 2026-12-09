@@ -9,6 +9,7 @@
         :variant="editable ? 'tonal' : 'secondary'"
         size="sm"
         :icon="APP_ICONS.EDIT"
+        :disabled="saving"
         :label="t('common.edit')"
         @click="$emit('toggle-edit')"
       />
@@ -22,6 +23,7 @@
         type="button"
         class="language-card"
         :class="{ 'is-selected': language === option.code }"
+        :disabled="saving"
         @click="selectLanguage(option.code)"
       >
         <div class="language-card__badge">{{ option.shortCode }}</div>
@@ -30,11 +32,7 @@
           <div class="language-card__desc">{{ option.description }}</div>
         </div>
         <div class="language-card__check">
-          <VIcon
-            v-if="language === option.code"
-            :icon="APP_ICONS.CHECK_CIRCLE"
-            size="1.4286rem"
-          />
+          <VIcon v-if="language === option.code" :icon="APP_ICONS.CHECK_CIRCLE" size="1.4286rem" />
         </div>
       </button>
     </div>
@@ -43,11 +41,7 @@
       {{ t('settings.notificationsTitle') }}
     </div>
     <div class="preference-list">
-      <label
-        v-for="pref in preferenceToggles"
-        :key="pref.key"
-        class="preference-row"
-      >
+      <label v-for="pref in preferenceToggles" :key="pref.key" class="preference-row">
         <div class="preference-row__icon">
           <VIcon :icon="pref.icon" size="1.2857rem" />
         </div>
@@ -59,6 +53,7 @@
           type="checkbox"
           class="preference-switch"
           :checked="pref.value"
+          :disabled="saving"
           @change="togglePreference(pref.event, $event.target.checked)"
         />
       </label>
@@ -79,6 +74,7 @@ const props = defineProps({
   soundAlerts: { type: Boolean, default: true },
   weeklyDigest: { type: Boolean, default: false },
   editable: { type: Boolean, default: false },
+  saving: { type: Boolean, default: false },
 })
 
 const emit = defineEmits([
@@ -285,7 +281,9 @@ const togglePreference = (eventName, checked) => {
   border: 0.0714rem solid var(--color-slate-200);
   background: var(--color-slate-50);
   cursor: pointer;
-  transition: border-color 0.18s ease, background-color 0.18s ease;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease;
 }
 
 .preference-row:hover {
@@ -355,5 +353,15 @@ const togglePreference = (eventName, checked) => {
 
 .preference-switch:checked::after {
   transform: translateX(1.2857rem);
+}
+
+.preference-switch:focus-visible {
+  outline: 2px solid var(--color-primary-500);
+  outline-offset: 2px;
+}
+
+.preference-switch:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 </style>

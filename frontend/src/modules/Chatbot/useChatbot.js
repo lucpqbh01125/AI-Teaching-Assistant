@@ -6,7 +6,7 @@ import { useChatbotStore } from '@/stores/modules/chatbot'
 export function useChatbot() {
   const store = useChatbotStore()
   const { t } = useI18n()
-  const { isOpen, messages, isLoadingHistory, isTyping, openedAt } = storeToRefs(store)
+  const { isOpen, messages, isLoadingHistory, isTyping, isClearing, openedAt } = storeToRefs(store)
   const inputMessage = ref('')
 
   const quickPrompts = computed(() => [
@@ -16,11 +16,12 @@ export function useChatbot() {
   ])
 
   async function submitMessage(customText = null) {
-    const text = customText !== null ? String(customText) : inputMessage.value
+    const isCustomString = typeof customText === 'string'
+    const text = isCustomString ? customText : String(inputMessage.value ?? '')
     if (!text.trim() || isTyping.value) {
       return false
     }
-    if (customText === null) {
+    if (!isCustomString) {
       inputMessage.value = ''
     }
     await store.sendMessage(text)
@@ -32,6 +33,7 @@ export function useChatbot() {
     messages,
     isLoadingHistory,
     isTyping,
+    isClearing,
     openedAt,
     inputMessage,
     quickPrompts,

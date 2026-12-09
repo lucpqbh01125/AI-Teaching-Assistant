@@ -10,6 +10,8 @@
             id="contact-name"
             :model-value="form.name"
             type="text"
+            :maxlength="128"
+            :disabled="submitting"
             :label="t('helpCenter.contact.nameLabel')"
             :placeholder="t('helpCenter.contact.namePlaceholder')"
             :icon="APP_ICONS.USER"
@@ -21,6 +23,8 @@
             id="contact-email"
             :model-value="form.email"
             type="email"
+            :maxlength="254"
+            :disabled="submitting"
             :label="t('helpCenter.contact.emailLabel')"
             :placeholder="t('helpCenter.contact.emailPlaceholder')"
             :icon="APP_ICONS.EMAIL"
@@ -32,6 +36,8 @@
         <VTextarea
           id="contact-message"
           :model-value="form.message"
+          :maxlength="4000"
+          :disabled="submitting"
           :label="t('helpCenter.contact.messageLabel')"
           :placeholder="t('helpCenter.contact.messagePlaceholder')"
           :rows="5"
@@ -44,6 +50,8 @@
           variant="primary"
           size="lg"
           block
+          :loading="submitting"
+          :disabled="submitting"
           :icon="APP_ICONS.SEND"
           :label="t('helpCenter.contact.submitButton')"
         />
@@ -63,6 +71,10 @@ const props = defineProps({
   form: {
     type: Object,
     required: true,
+  },
+  submitting: {
+    type: Boolean,
+    default: false,
   },
 })
 

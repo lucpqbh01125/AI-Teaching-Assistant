@@ -3,10 +3,10 @@
     <VLanguageSwitcher :floating="true" />
 
     <div v-if="!isMobile" class="container" :class="{ active: !isSignin }">
-      <div class="form-box login">
+      <div class="form-box login" :inert="!isSignin" :aria-hidden="!isSignin">
         <LoginForm :prefilled-email="prefilledEmail" />
       </div>
-      <div class="form-box register">
+      <div class="form-box register" :inert="isSignin" :aria-hidden="isSignin">
         <SignupForm @signup-success="handleSignupSuccess" />
       </div>
       <div class="toggle-box">
@@ -159,14 +159,14 @@ onBeforeUnmount(() => {
 .auth-bg {
   background:
     radial-gradient(circle at 12% 18%, var(--color-primary-100) 0%, transparent 46%),
-    radial-gradient(circle at 88% 82%, var(--color-accent-50) 0%, transparent 48%),
-    var(--color-bg);
+    radial-gradient(circle at 88% 82%, var(--color-accent-50) 0%, transparent 48%), var(--color-bg);
   min-height: 100dvh;
   width: 100%;
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: calc(1.4286rem + var(--safe-top, 0rem)) 1.4286rem calc(1.4286rem + var(--safe-bottom, 0rem));
+  padding: calc(1.4286rem + var(--safe-top, 0rem)) 1.4286rem
+    calc(1.4286rem + var(--safe-bottom, 0rem));
   font-family: var(--font-sans);
   box-sizing: border-box;
 }
@@ -320,7 +320,9 @@ onBeforeUnmount(() => {
   justify-content: center;
   align-items: center;
   z-index: 2;
-  transition: left 0.35s ease, right 0.35s ease;
+  transition:
+    left 0.35s ease,
+    right 0.35s ease;
   text-align: center;
   padding: 1.75rem 2rem;
 }
@@ -368,7 +370,7 @@ onBeforeUnmount(() => {
 }
 
 .mobile-auth-card {
-  background: var(--color-white);
+  background: var(--color-surface);
   border-radius: var(--radius-xl, 1.4286rem);
   overflow: hidden;
   box-shadow: 0 1rem 2.5rem var(--color-ink-alpha-12);
@@ -447,7 +449,8 @@ onBeforeUnmount(() => {
 
 @media (max-width: 22.4375rem) {
   .auth-bg {
-    padding: calc(0.7143rem + var(--safe-top, 0rem)) 0.7143rem calc(0.7143rem + var(--safe-bottom, 0rem));
+    padding: calc(0.7143rem + var(--safe-top, 0rem)) 0.7143rem
+      calc(0.7143rem + var(--safe-bottom, 0rem));
   }
 
   .mobile-auth-shell {

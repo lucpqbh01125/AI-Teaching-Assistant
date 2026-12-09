@@ -9,7 +9,13 @@ import {
 } from '@schedule-x/calendar'
 import { CalendarApi } from '@/api'
 import { useAbortController, useEventColors } from '@/composables'
-import { APP_DOM_EVENTS, DEFAULT_REMINDER_MINUTES, EVENT_TYPE_OPTIONS, PAGINATION } from '@/constants'
+import {
+  APP_DOM_EVENTS,
+  DEFAULT_REMINDER_MINUTES,
+  EVENT_TYPE_OPTIONS,
+  PAGINATION,
+  normalizeEventTypeOption,
+} from '@/constants'
 import { getAppIntlLocale } from '@/plugins/i18n'
 import ToastService from '@/services/toast.service'
 import { toLocalDateString } from '@/utils/date'
@@ -19,6 +25,7 @@ import { logger } from '@/utils/logger'
 import {
   addHours,
   getCurrentDatetimeLocal,
+  parseToDate,
   toDatetimeLocal,
   toDisplayDatetime,
 } from '@/utils/timezone'
@@ -43,10 +50,15 @@ export function useCalendarPage() {
   } = useEventColors()
 
   const events = ref([])
+  const loading = ref(false)
+  const fetchError = ref('')
   const selectedTypeFilter = ref('all')
   const showDialog = ref(false)
   const editEvent = ref(null)
   const validationErrors = ref({})
+  const submitting = ref(false)
+  const deleting = ref(false)
+  let isUnmounted = false
 
   const filteredEvents = computed(() =>
     selectedTypeFilter.value === 'all'
@@ -54,8 +66,8 @@ export function useCalendarPage() {
       : events.value.filter(
           (event) =>
             String(event.type || '').toLowerCase() ===
-            String(selectedTypeFilter.value || '').toLowerCase()
-        )
+            String(selectedTypeFilter.value || '').toLowerCase(),
+        ),
   )
 
   const visibleEventsCount = computed(() => filteredEvents.value.length)
@@ -65,9 +77,12 @@ export function useCalendarPage() {
   const { newSignal: newLoadSignal, abort: abortLoad } = useAbortController({ autoCleanup: false })
 
   const scheduleTimer = (fn, delay) => {
+    if (isUnmounted) return
     const id = setTimeout(() => {
       activeTimers.delete(id)
-      fn()
+      if (!isUnmounted) {
+        fn()
+      }
     }, delay)
     activeTimers.add(id)
   }
@@ -137,7 +152,7 @@ export function useCalendarPage() {
   function setupDateClickListeners() {
     detachDateClickListeners()
     const dateElements = document.querySelectorAll(
-      '.sx-vue-calendar-month-grid-day, .sx-vue-calendar-week-day, .sx-vue-calendar-day-view-hour-slot'
+      '.sx-vue-calendar-month-grid-day, .sx-vue-calendar-week-day, .sx-vue-calendar-day-view-hour-slot',
     )
     dateElements.forEach((el) => {
       el.addEventListener('click', handleDateElementClick)
@@ -161,11 +176,12 @@ export function useCalendarPage() {
 
     const dateText = dateEl.textContent?.trim()
     if (dateText && /^\d{1,2}$/.test(dateText)) {
-      const today = new Date()
+      const activeRawDate = calendarApp?.calendarControls?.getDate?.()
+      const referenceDate = parseToDate(activeRawDate) || new Date()
       const targetDate = new Date(
-        today.getFullYear(),
-        today.getMonth(),
-        Number.parseInt(dateText, 10)
+        referenceDate.getFullYear(),
+        referenceDate.getMonth(),
+        Number.parseInt(dateText, 10),
       )
       handleCreate(toLocalDateString(targetDate))
       return
@@ -176,16 +192,19 @@ export function useCalendarPage() {
 
   const loadEvents = async () => {
     const signal = newLoadSignal()
+    loading.value = true
+    fetchError.value = ''
 
     try {
       const raw = await CalendarApi.getList(
         { limit: PAGINATION.EVENT_LIMIT },
-        { signal, silentError: true }
+        { signal, silentError: true },
       )
+      if (signal.aborted || isUnmounted) return
       const safeRaw = normalizeListResponse(raw).items
 
       events.value = safeRaw.map((e) => {
-        const type = e.event_type || EVENT_TYPE_OPTIONS[0]
+        const type = normalizeEventTypeOption(e.event_type, EVENT_TYPE_OPTIONS[0])
         return {
           id: e.id,
           title: e.title,
@@ -202,9 +221,13 @@ export function useCalendarPage() {
 
       syncCalendarEvents()
     } catch (error) {
-      if (!isCanceledError(error)) {
+      if (!isCanceledError(error) && !isUnmounted) {
         logger.error('useCalendarPage', 'Failed to load events', error)
-        ToastService.error(extractApiErrorMessage(error, t('calendar.messages.loadFailed')))
+        fetchError.value = extractApiErrorMessage(error, t('calendar.messages.loadFailed'))
+      }
+    } finally {
+      if (!signal.aborted && !isUnmounted) {
+        loading.value = false
       }
     }
   }
@@ -214,13 +237,12 @@ export function useCalendarPage() {
 
     let startTimeLocal
     if (selectedDate && typeof selectedDate === 'string') {
-      const baseDate = selectedDate.includes('T')
-        ? new Date(selectedDate)
-        : selectedDate.includes('-')
-          ? new Date(`${selectedDate}T12:00:00`)
-          : new Date()
-      const now = new Date()
-      baseDate.setHours(now.getHours(), now.getMinutes(), 0, 0)
+      const hasExplicitTime = selectedDate.includes('T') || /\d{2}:\d{2}/.test(selectedDate)
+      const baseDate = parseToDate(selectedDate) || new Date()
+      if (!hasExplicitTime) {
+        const now = new Date()
+        baseDate.setHours(now.getHours(), now.getMinutes(), 0, 0)
+      }
       startTimeLocal = toDatetimeLocal(baseDate)
     } else {
       startTimeLocal = getCurrentDatetimeLocal()
@@ -250,6 +272,7 @@ export function useCalendarPage() {
   }
 
   const saveEvent = async (eventData) => {
+    if (submitting.value || deleting.value) return
     validationErrors.value = {}
     const { errors, startTime, endTime } = validateCalendarEvent(eventData, t)
 
@@ -259,56 +282,76 @@ export function useCalendarPage() {
     }
 
     const payload = buildCalendarEventPayload(eventData, { startTime, endTime })
+    submitting.value = true
 
     try {
+      let savedEventId = eventData.id
       if (eventData.id) {
         await CalendarApi.update(eventData.id, payload, { silentError: true })
+        if (isUnmounted) return
         ToastService.success(t('calendar.messages.updated'))
       } else {
-        await CalendarApi.create(payload, { silentError: true })
+        const created = await CalendarApi.create(payload, { silentError: true })
+        if (isUnmounted) return
+        savedEventId = created?.id ?? null
         ToastService.success(t('calendar.messages.created'))
       }
 
       showDialog.value = false
       validationErrors.value = {}
       await loadEvents()
+      if (isUnmounted) return
 
       window.dispatchEvent(
         new CustomEvent(APP_DOM_EVENTS.EVENTS_UPDATED, {
-          detail: { action: eventData.id ? 'update' : 'create', eventId: eventData.id },
-        })
+          detail: { action: eventData.id ? 'update' : 'create', eventId: savedEventId },
+        }),
       )
     } catch (error) {
-      logger.error('useCalendarPage', 'Failed to save event', error)
-      const mapped = mapBackendCalendarErrors(error)
-      if (mapped) {
-        validationErrors.value = mapped
-        return
+      if (!isCanceledError(error) && !isUnmounted) {
+        logger.error('useCalendarPage', 'Failed to save event', error)
+        const mapped = mapBackendCalendarErrors(error)
+        if (mapped) {
+          validationErrors.value = mapped
+          return
+        }
+        validationErrors.value = {
+          general: extractApiErrorMessage(error, t('calendar.messages.saveFailed')),
+        }
       }
-      validationErrors.value = {
-        general: extractApiErrorMessage(error, t('calendar.messages.saveFailed')),
+    } finally {
+      if (!isUnmounted) {
+        submitting.value = false
       }
     }
   }
 
   const handleDelete = async (eventId) => {
-    if (!eventId) return
+    if (!eventId || deleting.value || submitting.value) return
+    deleting.value = true
     try {
       await CalendarApi.delete(eventId, { silentError: true })
+      if (isUnmounted) return
       showDialog.value = false
       validationErrors.value = {}
       ToastService.success(t('calendar.messages.deleted'))
       await loadEvents()
+      if (isUnmounted) return
 
       window.dispatchEvent(
         new CustomEvent(APP_DOM_EVENTS.EVENTS_UPDATED, {
           detail: { action: 'delete', eventId },
-        })
+        }),
       )
     } catch (error) {
-      logger.error('useCalendarPage', 'Failed to delete event', error)
-      validationErrors.value = {
-        general: extractApiErrorMessage(error, t('calendar.messages.deleteFailed')),
+      if (!isCanceledError(error) && !isUnmounted) {
+        logger.error('useCalendarPage', 'Failed to delete event', error)
+        const message = extractApiErrorMessage(error, t('calendar.messages.deleteFailed'))
+        validationErrors.value = { general: message }
+      }
+    } finally {
+      if (!isUnmounted) {
+        deleting.value = false
       }
     }
   }
@@ -316,12 +359,16 @@ export function useCalendarPage() {
   watch(selectedTypeFilter, syncCalendarEvents)
 
   onMounted(async () => {
+    isUnmounted = false
     injectDynamicCSS()
     await loadEvents()
-    scheduleTimer(setupDateClickListeners, 250)
+    if (!isUnmounted) {
+      scheduleTimer(setupDateClickListeners, 250)
+    }
   })
 
   onBeforeUnmount(() => {
+    isUnmounted = true
     clearAllTimers()
     detachDateClickListeners()
     disconnectColorObserver()
@@ -330,12 +377,17 @@ export function useCalendarPage() {
 
   return {
     calendarApp,
+    loading,
+    fetchError,
     selectedTypeFilter,
     visibleEventsCount,
     showDialog,
     editEvent,
     validationErrors,
+    submitting,
+    deleting,
     getColorByType,
+    loadEvents,
     handleCreate,
     saveEvent,
     handleDelete,

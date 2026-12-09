@@ -12,12 +12,7 @@
           :quick-prompts="quickPrompts"
           @select-prompt="handleSelectPrompt"
         />
-        <ChatInput
-          ref="inputRef"
-          v-model="inputMessage"
-          :is-typing="isTyping"
-          @send="handleSend"
-        />
+        <ChatInput ref="inputRef" v-model="inputMessage" :is-typing="isTyping" @send="handleSend" />
       </div>
     </Transition>
 
@@ -26,6 +21,7 @@
       class="chatbot-fab"
       :class="{ 'chatbot-fab--open': isOpen }"
       :title="isOpen ? t('chatbot.closeAssistant') : t('chatbot.openAssistant')"
+      :aria-label="isOpen ? t('chatbot.closeAssistant') : t('chatbot.openAssistant')"
       @click="handleToggle"
     >
       <VIcon
@@ -39,7 +35,7 @@
 
 <script setup>
 defineOptions({ name: 'ChatBoxWidget' })
-import { nextTick, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { APP_ICONS, BASE_COLORS } from '@/constants'
 import { useChatbot } from '@/modules/Chatbot'
@@ -69,20 +65,27 @@ const {
 
 const messagesRef = ref(null)
 const inputRef = ref(null)
+let isUnmounted = false
+
+onBeforeUnmount(() => {
+  isUnmounted = true
+})
 
 watch(
   () => [messages.value.length, isTyping.value],
   async () => {
-    if (isOpen.value) {
+    if (isOpen.value && !isUnmounted) {
       await messagesRef.value?.scrollToBottom()
     }
-  }
+  },
 )
 
 const handleToggle = async () => {
   await toggleChat()
+  if (isUnmounted) return
   if (isOpen.value) {
     await nextTick()
+    if (isUnmounted) return
     await messagesRef.value?.scrollToBottom()
     inputRef.value?.focus()
   }
@@ -90,12 +93,16 @@ const handleToggle = async () => {
 
 const handleSend = async () => {
   await submitMessage()
-  await messagesRef.value?.scrollToBottom()
+  if (!isUnmounted) {
+    await messagesRef.value?.scrollToBottom()
+  }
 }
 
 const handleSelectPrompt = async (prompt) => {
   await submitMessage(prompt)
-  await messagesRef.value?.scrollToBottom()
+  if (!isUnmounted) {
+    await messagesRef.value?.scrollToBottom()
+  }
 }
 
 const handleClear = async () => {
@@ -105,7 +112,7 @@ const handleClear = async () => {
     confirmText: t('common.clear'),
     cancelText: t('common.cancel'),
   })
-  if (confirmed) {
+  if (confirmed && !isUnmounted) {
     await clearHistory()
   }
 }
@@ -133,7 +140,9 @@ defineExpose({
   justify-content: center;
   cursor: pointer;
   z-index: var(--z-chat-fab, 1101);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .chatbot-fab:hover {
@@ -183,7 +192,10 @@ defineExpose({
     left: 0.7143rem;
     width: auto;
     bottom: calc(var(--bottom-nav-h, 4.2857rem) + 5rem + var(--safe-bottom, 0rem));
-    height: min(31.4286rem, calc(100dvh - var(--header-h, 4rem) - var(--bottom-nav-h, 4.2857rem) - 6.5rem));
+    height: min(
+      31.4286rem,
+      calc(100dvh - var(--header-h, 4rem) - var(--bottom-nav-h, 4.2857rem) - 6.5rem)
+    );
   }
 }
 

@@ -7,12 +7,15 @@ from typing import Any, Dict, List, Optional, Union
 from fastapi import UploadFile
 
 from cache.redis_client import delete_cache
+from core.config import settings
 from core.constants import (
-    CACHE_KEY_LAST_DOWNLOAD_PREFIX,
-    DEFAULT_CONTENT_TYPE,
     DEFAULT_LIMIT,
     DEFAULT_SKIP,
     DEFAULT_TRASH_RETENTION_DAYS,
+    ERR_DOCUMENT_EXTRACTION_FAILED,
+    FORBIDDEN_EXTENSIONS,
+    MAX_TRASH_RETENTION_DAYS,
+    TRASH_EMPTY_BATCH_SIZE,
 )
 from core.exceptions import (
     BadRequestError,
@@ -38,6 +41,8 @@ from utils.datetime_utils import utc_now
 from utils.document_extractor import extract_text_from_file
 from utils.file_handler import (
     delete_file,
+    get_file_extension,
+    get_safe_media_type,
     resolve_stored_file_path,
     sanitize_filename,
     save_file,
@@ -47,11 +52,16 @@ from utils.file_handler import (
 logger = logging.getLogger(__name__)
 
 
-def _to_document_response(doc: Document) -> DocumentResponse:
+def _to_document_response(
+    doc: Document, *, folder_name_override: Optional[str] = None, use_override: bool = False
+) -> DocumentResponse:
     response = DocumentResponse.model_validate(doc)
-    if doc.folder_id and doc.folder:
-        response.folder_name = doc.folder.name
-    response.has_extracted_text = bool(doc.extracted_text)
+    if use_override:
+        response.folder_name = folder_name_override
+    elif doc.folder_id and doc.folder:
+        if doc.is_deleted or not doc.folder.is_deleted:
+            response.folder_name = doc.folder.name
+    response.has_extracted_text = (doc.extracted_char_count or 0) > 0
     return response
 
 
@@ -59,45 +69,74 @@ def _build_download_info(document: Document) -> Dict[str, Any]:
     resolved = resolve_stored_file_path(document.file_path)
     if resolved is None or not resolved.exists() or not resolved.is_file():
         raise NotFoundError("File does not exist on server")
+    safe_name = sanitize_filename(document.original_name) or document.filename
     return {
         "file_path": str(resolved),
-        "filename": sanitize_filename(document.original_name) or document.filename,
-        "content_type": document.file_type or DEFAULT_CONTENT_TYPE,
+        "filename": safe_name,
+        "content_type": get_safe_media_type(document.filename or safe_name),
     }
 
 
-def run_document_extraction_task(document_id: int) -> None:
+def _extract_and_persist_document(
+    repo: DocumentRepositoryInterface, document: Document
+) -> Dict[str, Any]:
+    """Run text extraction on a claimed document and persist READY or FAILED state."""
+    resolved = resolve_stored_file_path(document.file_path)
+    if resolved is None:
+        repo.update_processing_result(
+            document,
+            status=DocumentStatus.FAILED.value,
+            processing_error="File path is invalid or missing",
+        )
+        return {
+            "id": document.id,
+            "status": DocumentStatus.FAILED.value,
+            "message": "Document processing failed: file not found",
+        }
+
+    text, error = extract_text_from_file(resolved)
+    if error:
+        repo.update_processing_result(
+            document,
+            status=DocumentStatus.FAILED.value,
+            processing_error=error,
+        )
+        return {
+            "id": document.id,
+            "status": DocumentStatus.FAILED.value,
+            "message": f"Document processing failed: {error}",
+        }
+
+    repo.update_processing_result(
+        document,
+        status=DocumentStatus.READY.value,
+        extracted_text=text,
+        processing_error=None,
+    )
+    return {
+        "id": document.id,
+        "status": DocumentStatus.READY.value,
+        "extracted_chars": len(text),
+        "message": f"Document {document.id} processed successfully",
+    }
+
+
+def run_document_extraction_task(
+    document_id: int, *, already_claimed: bool = False
+) -> None:
     """Background task that extracts text from a stored document and marks it ready/failed."""
     db = SessionLocal()
     try:
         repo = DocumentRepository(db)
+        if not already_claimed and not repo.claim_for_processing(document_id):
+            return
         doc = repo.get_active(document_id)
         if doc is None:
             return
-        resolved = resolve_stored_file_path(doc.file_path)
-        if resolved is None:
-            repo.update_processing_result(
-                doc,
-                status=DocumentStatus.FAILED.value,
-                processing_error="Invalid or missing file path",
-            )
-            return
-        text, error = extract_text_from_file(resolved)
-        if error:
-            repo.update_processing_result(
-                doc,
-                status=DocumentStatus.FAILED.value,
-                processing_error=error,
-            )
-        else:
-            repo.update_processing_result(
-                doc,
-                status=DocumentStatus.READY.value,
-                extracted_text=text,
-                processing_error=None,
-            )
-    except Exception as exc:
+        _extract_and_persist_document(repo, doc)
+    except Exception:
         logger.exception("Document extraction background task failed for doc %s", document_id)
+        db.rollback()
         try:
             repo = DocumentRepository(db)
             doc = repo.get_active(document_id)
@@ -105,10 +144,10 @@ def run_document_extraction_task(document_id: int) -> None:
                 repo.update_processing_result(
                     doc,
                     status=DocumentStatus.FAILED.value,
-                    processing_error=str(exc)[:500],
+                    processing_error=ERR_DOCUMENT_EXTRACTION_FAILED,
                 )
         except Exception:
-            pass
+            logger.exception("Failed to record extraction error state for doc %s", document_id)
     finally:
         db.close()
 
@@ -152,14 +191,14 @@ class DocumentService(DocumentServiceInterface):
             location = f"folder '{folder.name}'" if folder else "root folder"
             raise ConflictError(f"File '{safe_original_name}' already exists in {location}")
 
-        relative_path, written_size = save_file(file, owner_id)
+        relative_path, written_size = save_file(file, owner_id, skip_validation=True)
         try:
             document_data = {
                 "filename": os.path.basename(relative_path),
                 "original_name": safe_original_name,
                 "file_path": relative_path,
                 "file_size": written_size,
-                "file_type": file.content_type or DEFAULT_CONTENT_TYPE,
+                "file_type": get_safe_media_type(safe_original_name),
                 "folder_id": folder_id,
                 "status": DocumentStatus.UPLOADED.value,
             }
@@ -168,7 +207,11 @@ class DocumentService(DocumentServiceInterface):
             delete_file(relative_path)
             raise
 
-        return _to_document_response(db_document)
+        return _to_document_response(
+            db_document,
+            folder_name_override=folder.name if folder else None,
+            use_override=True,
+        )
 
     def list_user_documents(
         self,
@@ -177,6 +220,8 @@ class DocumentService(DocumentServiceInterface):
         limit: int = DEFAULT_LIMIT,
         folder_id: Optional[Union[int, str]] = None,
     ) -> DocumentListResponse:
+        if isinstance(folder_id, int):
+            self._get_owned_active_folder(folder_id, owner_id)
         total = self._document_repo.count_by_owner(owner_id, folder_id=folder_id)
         documents = self._document_repo.list_by_owner(
             owner_id, skip, limit, folder_id=folder_id
@@ -202,15 +247,25 @@ class DocumentService(DocumentServiceInterface):
         target_folder_id = (
             document_update.folder_id if folder_explicitly_set else document.folder_id
         )
+        target_folder = None
         if folder_explicitly_set and target_folder_id is not None:
-            self._get_owned_active_folder(target_folder_id, owner_id)
+            target_folder = self._get_owned_active_folder(target_folder_id, owner_id)
 
-        target_name = (
-            sanitize_filename(document_update.original_name)
-            if document_update.original_name is not None
-            else document.original_name
-        )
+        target_name = document.original_name
         if document_update.original_name is not None:
+            sanitized_name = sanitize_filename(document_update.original_name)
+            if not sanitized_name:
+                raise BadRequestError("Document name cannot be empty")
+            orig_ext = get_file_extension(document.original_name or document.filename)
+            new_ext = get_file_extension(sanitized_name)
+            if not new_ext and orig_ext:
+                sanitized_name = f"{sanitized_name}{orig_ext}"
+                new_ext = orig_ext
+            if new_ext in FORBIDDEN_EXTENSIONS or (
+                new_ext and new_ext not in settings.ALLOWED_EXTENSIONS
+            ):
+                raise BadRequestError("Unsupported or forbidden file extension")
+            target_name = sanitized_name
             document_update = document_update.model_copy(
                 update={"original_name": target_name}
             )
@@ -226,6 +281,12 @@ class DocumentService(DocumentServiceInterface):
             raise ConflictError(f"File '{target_name}' already exists in the target folder")
 
         updated = self._document_repo.update_document(document, document_update)
+        if folder_explicitly_set:
+            return _to_document_response(
+                updated,
+                folder_name_override=target_folder.name if target_folder else None,
+                use_override=True,
+            )
         return _to_document_response(updated)
 
     def delete_document(
@@ -257,78 +318,68 @@ class DocumentService(DocumentServiceInterface):
             raise NotFoundError("No documents found for this user")
         return _build_download_info(document)
 
-    def check_latest_download_cache(self, owner_id: int) -> Dict[str, Any]:
-        """Return latest document info ready for immediate download."""
-        file_info = self.download_latest_document(owner_id)
-        return {"file_info": file_info, "is_duplicate": True}
-
     def clear_latest_download_cache(self, owner_id: int) -> Dict[str, Any]:
         """Clear latest-download cache entry without duplicating files on disk."""
-        cache_key = f"{CACHE_KEY_LAST_DOWNLOAD_PREFIX}{owner_id}"
-        delete_cache(cache_key)
+        delete_cache(f"last_downloaded_file:user_{owner_id}")
         return {"message": f"Cleared download cache for user {owner_id}"}
 
     def process_document(
         self, document_id: int, owner_id: int, *, run_sync: bool = True
     ) -> Dict[str, Any]:
-        """Extract text from the document and transition status to ready (or failed)."""
+        """Atomically claim the document, extract text, and transition status to ready (or failed)."""
         document = self._get_owned_active_document(document_id, owner_id)
-        if document.status == DocumentStatus.READY.value and document.extracted_text:
+        if document.status == DocumentStatus.READY.value and (document.extracted_char_count or 0) > 0:
             return {
                 "id": document_id,
                 "message": f"Document {document_id} has already been processed",
                 "status": document.status,
+                "queued": False,
+            }
+        if document.status == DocumentStatus.PROCESSING.value:
+            return {
+                "id": document_id,
+                "status": DocumentStatus.PROCESSING.value,
+                "message": f"Document {document_id} is already being processed",
+                "queued": False,
             }
 
-        self._document_repo.update_processing_result(
-            document, status=DocumentStatus.PROCESSING.value, processing_error=None
-        )
+        if not self._document_repo.claim_for_processing(document_id):
+            return {
+                "id": document_id,
+                "status": DocumentStatus.PROCESSING.value,
+                "message": f"Document {document_id} is already being processed",
+                "queued": False,
+            }
 
         if not run_sync:
             return {
                 "id": document_id,
                 "status": DocumentStatus.PROCESSING.value,
                 "message": f"Document {document_id} queued for processing",
+                "queued": True,
             }
 
-        resolved = resolve_stored_file_path(document.file_path)
-        if resolved is None:
-            self._document_repo.update_processing_result(
-                document,
-                status=DocumentStatus.FAILED.value,
-                processing_error="File path is invalid or missing",
-            )
-            return {
-                "id": document_id,
-                "status": DocumentStatus.FAILED.value,
-                "message": "Document processing failed: file not found",
-            }
-
-        text, error = extract_text_from_file(resolved)
-        if error:
-            self._document_repo.update_processing_result(
-                document,
-                status=DocumentStatus.FAILED.value,
-                processing_error=error,
-            )
-            return {
-                "id": document_id,
-                "status": DocumentStatus.FAILED.value,
-                "message": f"Document processing failed: {error}",
-            }
-
-        self._document_repo.update_processing_result(
-            document,
-            status=DocumentStatus.READY.value,
-            extracted_text=text,
-            processing_error=None,
-        )
-        return {
-            "id": document_id,
-            "status": DocumentStatus.READY.value,
-            "extracted_chars": len(text),
-            "message": f"Document {document_id} processed successfully",
-        }
+        claimed_doc = self._document_repo.get_active(document_id)
+        if claimed_doc is None:
+            raise NotFoundError("Document not found")
+        try:
+            return _extract_and_persist_document(self._document_repo, claimed_doc)
+        except Exception:
+            logger.exception("Sync document extraction failed for doc %s", document_id)
+            self._document_repo.rollback()
+            try:
+                doc_to_fail = self._document_repo.get_active(document_id)
+                if doc_to_fail is not None:
+                    self._document_repo.update_processing_result(
+                        doc_to_fail,
+                        status=DocumentStatus.FAILED.value,
+                        processing_error=ERR_DOCUMENT_EXTRACTION_FAILED,
+                    )
+            except Exception:
+                logger.exception(
+                    "Failed to record extraction error state for doc %s", document_id
+                )
+            raise
 
     def list_user_trash_documents(
         self,
@@ -388,15 +439,20 @@ class DocumentService(DocumentServiceInterface):
     def cleanup_expired_documents(
         self,
         *,
-        owner_id: Optional[int] = None,
+        owner_id: int,
         days: int = DEFAULT_TRASH_RETENTION_DAYS,
     ) -> Dict[str, Any]:
-        """Permanently delete expired trash documents (scoped to owner_id when provided)."""
-        expired_documents = self._document_repo.list_expired(days=days, owner_id=owner_id)
+        """Permanently delete expired trash documents owned by owner_id in bounded batches."""
+        safe_days = max(1, min(int(days), MAX_TRASH_RETENTION_DAYS))
+        expired_documents = self._document_repo.list_expired(
+            days=safe_days, owner_id=owner_id, limit=TRASH_EMPTY_BATCH_SIZE
+        )
         deleted_files: List[Dict[str, Any]] = []
         file_paths_to_remove: List[str] = []
+        doc_ids: List[int] = []
 
         for doc in expired_documents:
+            doc_ids.append(doc.id)
             if doc.file_path:
                 file_paths_to_remove.append(doc.file_path)
             deleted_files.append(
@@ -406,11 +462,12 @@ class DocumentService(DocumentServiceInterface):
                     "deleted_at": doc.deleted_at.isoformat() if doc.deleted_at else None,
                 }
             )
-            self._document_repo.delete(doc, commit=False)
 
-        if expired_documents:
-            self._document_repo.commit()
-            for path in file_paths_to_remove:
+        if doc_ids:
+            self._document_repo.bulk_hard_delete_by_ids(
+                doc_ids, owner_id=owner_id, commit=True
+            )
+            for path in set(file_paths_to_remove):
                 delete_file(path)
 
         return {

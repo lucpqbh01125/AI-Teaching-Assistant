@@ -1,11 +1,14 @@
 """Shared pytest fixtures for isolated SQLite in-memory API and security tests."""
 
+import atexit
 import os
+import shutil
 import tempfile
 from pathlib import Path
 
 # Configure test environment BEFORE importing app modules
 _TEMP_UPLOAD_DIR = Path(tempfile.mkdtemp(prefix="ai_ta_test_uploads_"))
+atexit.register(lambda: shutil.rmtree(_TEMP_UPLOAD_DIR, ignore_errors=True))
 os.environ["ENVIRONMENT"] = "testing"
 os.environ["SCHEDULER_ENABLED"] = "false"
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
@@ -17,17 +20,20 @@ os.environ["AI_PROVIDER"] = "fallback"
 import pytest
 from fastapi.testclient import TestClient
 
+from cache.redis_client import reset_fallback_caches
 from database.session import Base, engine
 from main import app
 
 
 @pytest.fixture(autouse=True)
 def reset_database():
-    """Recreate a clean schema for every test."""
+    """Recreate a clean schema and reset in-memory caches for every test."""
+    reset_fallback_caches()
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     yield
     Base.metadata.drop_all(bind=engine)
+    reset_fallback_caches()
 
 
 @pytest.fixture()

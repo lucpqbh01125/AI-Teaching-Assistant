@@ -22,10 +22,10 @@ class TemplateRepositoryInterface(BaseRepositoryInterface[Template]):
     def list_templates(
         self,
         *,
+        owner_id: int,
         skip: int = DEFAULT_SKIP,
         limit: int = DEFAULT_LIMIT,
         category: Optional[str] = None,
-        owner_id: Optional[int] = None,
     ) -> List[Template]:
         raise NotImplementedError
 

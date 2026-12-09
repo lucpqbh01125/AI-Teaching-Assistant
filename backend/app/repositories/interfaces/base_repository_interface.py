@@ -32,5 +32,9 @@ class BaseRepositoryInterface(ABC, Generic[ModelT]):
         raise NotImplementedError
 
     @abstractmethod
+    def rollback(self) -> None:
+        raise NotImplementedError
+
+    @abstractmethod
     def refresh(self, entity: ModelT) -> ModelT:
         raise NotImplementedError

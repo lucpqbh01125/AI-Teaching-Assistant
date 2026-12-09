@@ -30,7 +30,9 @@ class FolderRepositoryInterface(BaseRepositoryInterface[Folder]):
         raise NotImplementedError
 
     @abstractmethod
-    def list_all_active_by_owner(self, owner_id: int) -> List[Folder]:
+    def list_all_active_by_owner(
+        self, owner_id: int, *, for_update: bool = False
+    ) -> List[Folder]:
         raise NotImplementedError
 
     @abstractmethod
@@ -70,7 +72,45 @@ class FolderRepositoryInterface(BaseRepositoryInterface[Folder]):
         raise NotImplementedError
 
     @abstractmethod
-    def restore(self, folder: Folder, *, commit: bool = True) -> Folder:
+    def restore(
+        self,
+        folder: Folder,
+        *,
+        parent_id: Optional[int] = None,
+        set_parent: bool = False,
+        commit: bool = True,
+    ) -> Folder:
+        raise NotImplementedError
+
+    @abstractmethod
+    def bulk_soft_delete_by_ids(
+        self,
+        folder_ids: Sequence[int],
+        *,
+        owner_id: int,
+        deleted_at: Optional[datetime] = None,
+        commit: bool = False,
+    ) -> int:
+        raise NotImplementedError
+
+    @abstractmethod
+    def bulk_restore_by_ids(
+        self,
+        folder_ids: Sequence[int],
+        *,
+        owner_id: int,
+        commit: bool = False,
+    ) -> int:
+        raise NotImplementedError
+
+    @abstractmethod
+    def bulk_hard_delete_by_ids(
+        self,
+        folder_ids: Sequence[int],
+        *,
+        owner_id: int,
+        commit: bool = False,
+    ) -> int:
         raise NotImplementedError
 
     @abstractmethod

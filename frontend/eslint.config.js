@@ -13,6 +13,10 @@ export default defineConfig([
 
   globalIgnores(['**/dist/**', '**/dist-ssr/**', '**/coverage/**']),
 
+  js.configs.recommended,
+  ...pluginVue.configs['flat/essential'],
+  ...pluginOxlint.configs['flat/recommended'],
+
   {
     languageOptions: {
       globals: {
@@ -20,14 +24,15 @@ export default defineConfig([
       },
     },
     rules: {
+      curly: ['error', 'multi-line'],
       'prefer-const': 'error',
+      'prefer-template': 'error',
+      'object-shorthand': 'error',
+      'no-dupe-keys': 'error',
       'no-console': ['warn', { allow: ['warn', 'error', 'debug'] }],
       'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
 
-  js.configs.recommended,
-  ...pluginVue.configs['flat/essential'],
-  ...pluginOxlint.configs['flat/recommended'],
   skipFormatting,
 ])

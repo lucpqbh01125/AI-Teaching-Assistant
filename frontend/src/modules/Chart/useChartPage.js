@@ -3,10 +3,15 @@ import { useI18n } from 'vue-i18n'
 import { CalendarApi, DocumentApi, TrashApi } from '@/api'
 import { useAbortController } from '@/composables'
 import { PAGINATION } from '@/constants'
-import { isCanceledError } from '@/utils/error'
+import { extractApiErrorMessage, isCanceledError } from '@/utils/error'
 import { buildListParams, normalizeListResponse } from '@/utils/list'
 import { logger } from '@/utils/logger'
-import { documentsChartOptions, eventsChartOptions, responseChartOptions } from './chartConfig'
+import { parseToDate } from '@/utils/timezone'
+import {
+  documentsChartOptions as baseDocumentsChartOptions,
+  eventsChartOptions,
+  responseChartOptions as baseResponseChartOptions,
+} from './chartConfig'
 import {
   calculateDocumentStats,
   generateDocumentsChartData,
@@ -27,6 +32,9 @@ export function useChartPage() {
   const documentsData = ref([])
   const activeDocumentsCount = ref(0)
   const responseChartData = ref(null)
+  const eventsError = ref('')
+  const documentsError = ref('')
+  const responseError = ref('')
 
   const documentsTimeType = ref('week')
   const selectedPeriod = ref('week-0')
@@ -45,8 +53,8 @@ export function useChartPage() {
   const upcomingEventsCount = computed(() => {
     const now = Date.now()
     return eventsData.value.filter((event) => {
-      const startMs = new Date(event?.start_time || event?.start).getTime()
-      return !Number.isNaN(startMs) && startMs >= now
+      const parsed = parseToDate(event?.start_time || event?.start)
+      return Boolean(parsed) && parsed.getTime() >= now
     }).length
   })
 
@@ -95,7 +103,7 @@ export function useChartPage() {
       eventsTimeType.value,
       eventsAvailablePeriods.value,
       eventsSelectedPeriod.value,
-      visibleDatasets.value
+      visibleDatasets.value,
     )
   })
 
@@ -117,16 +125,16 @@ export function useChartPage() {
       documentsData.value,
       documentsTimeType.value,
       availablePeriods.value,
-      selectedPeriod.value
+      selectedPeriod.value,
     )
   })
 
   const hasEventsChartData = computed(() =>
     Boolean(
       eventsChartData.value?.datasets?.some(
-        (ds) => Array.isArray(ds?.data) && ds.data.some((value) => Number(value) > 0)
-      )
-    )
+        (ds) => Array.isArray(ds?.data) && ds.data.some((value) => Number(value) > 0),
+      ),
+    ),
   )
 
   const hasResponseChartData = computed(() => {
@@ -137,9 +145,9 @@ export function useChartPage() {
   const hasDocumentsChartData = computed(() =>
     Boolean(
       documentsChartData.value?.datasets?.some(
-        (ds) => Array.isArray(ds?.data) && ds.data.some((value) => Number(value) > 0)
-      )
-    )
+        (ds) => Array.isArray(ds?.data) && ds.data.some((value) => Number(value) > 0),
+      ),
+    ),
   )
 
   const documentStats = computed(() =>
@@ -147,8 +155,8 @@ export function useChartPage() {
       documentsData.value,
       availablePeriods.value,
       selectedPeriod.value,
-      documentsTimeType.value
-    )
+      documentsTimeType.value,
+    ),
   )
 
   const eventsChartOptionsWithHandler = computed(() => {
@@ -175,6 +183,16 @@ export function useChartPage() {
     }
   })
 
+  const documentsChartOptions = computed(() => {
+    void locale.value
+    return { ...baseDocumentsChartOptions }
+  })
+
+  const responseChartOptions = computed(() => {
+    void locale.value
+    return { ...baseResponseChartOptions }
+  })
+
   const onEventsTimeTypeChange = () => {
     eventsSelectedPeriod.value = eventsTimeType.value === 'week' ? 'week-0' : 'month-0'
   }
@@ -189,6 +207,9 @@ export function useChartPage() {
   const refreshData = async () => {
     const signal = newSignal()
     loading.value = true
+    eventsError.value = ''
+    documentsError.value = ''
+    responseError.value = ''
 
     try {
       const [eventsRes, activeDocsRes, trashDocsRes, responseRes] = await Promise.allSettled([
@@ -202,17 +223,53 @@ export function useChartPage() {
         return
       }
 
-      eventsData.value =
-        eventsRes.status === 'fulfilled' ? normalizeListResponse(eventsRes.value).items : []
+      if (eventsRes.status === 'fulfilled') {
+        try {
+          eventsData.value = normalizeListResponse(eventsRes.value).items
+        } catch (err) {
+          eventsData.value = []
+          eventsError.value = extractApiErrorMessage(err, t('errors.loadFailed'))
+        }
+      } else if (!isCanceledError(eventsRes.reason)) {
+        eventsData.value = []
+        eventsError.value = extractApiErrorMessage(eventsRes.reason, t('errors.loadFailed'))
+      }
 
-      const activeDocs =
-        activeDocsRes.status === 'fulfilled' ? normalizeListResponse(activeDocsRes.value).items : []
-      const trashDocs =
-        trashDocsRes.status === 'fulfilled' ? normalizeListResponse(trashDocsRes.value).items : []
+      let activeDocs = []
+      let trashDocs = []
+      let docErr = null
+      if (activeDocsRes.status === 'fulfilled') {
+        try {
+          activeDocs = normalizeListResponse(activeDocsRes.value).items
+        } catch (err) {
+          docErr = err
+        }
+      } else if (!isCanceledError(activeDocsRes.reason)) {
+        docErr = activeDocsRes.reason
+      }
 
+      if (trashDocsRes.status === 'fulfilled') {
+        try {
+          trashDocs = normalizeListResponse(trashDocsRes.value).items
+        } catch (err) {
+          docErr = docErr || err
+        }
+      } else if (!isCanceledError(trashDocsRes.reason)) {
+        docErr = docErr || trashDocsRes.reason
+      }
+
+      if (docErr) {
+        documentsError.value = extractApiErrorMessage(docErr, t('errors.loadFailed'))
+      }
       activeDocumentsCount.value = activeDocs.length
       documentsData.value = [...activeDocs, ...trashDocs]
-      responseChartData.value = responseRes.status === 'fulfilled' ? responseRes.value : null
+
+      if (responseRes.status === 'fulfilled') {
+        responseChartData.value = responseRes.value
+      } else if (!isCanceledError(responseRes.reason)) {
+        responseChartData.value = null
+        responseError.value = extractApiErrorMessage(responseRes.reason, t('errors.loadFailed'))
+      }
     } catch (error) {
       if (!isCanceledError(error)) {
         logger.error('useChartPage', 'Failed to refresh chart data', error)
@@ -240,6 +297,9 @@ export function useChartPage() {
 
   return {
     loading,
+    eventsError,
+    documentsError,
+    responseError,
     eventsData,
     documentsData,
     activeDocumentsCount,
@@ -264,6 +324,7 @@ export function useChartPage() {
     eventsChartOptionsWithHandler,
     documentsChartOptions,
     responseChartOptions,
+    refreshData,
     onEventsTimeTypeChange,
     onDocumentsTimeTypeChange,
   }

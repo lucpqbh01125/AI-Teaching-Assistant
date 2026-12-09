@@ -11,26 +11,26 @@
       <div class="chart-kpi-strip r-grid-4">
         <VStatCard
           :label="t('chart.kpiTotalEvents')"
-          :value="eventsData.length"
+          :value="loading || eventsError ? '—' : eventsData.length"
           :icon="APP_ICONS.CALENDAR"
           tone="blue"
         />
         <VStatCard
           :label="t('chart.kpiUpcomingEvents')"
-          :value="upcomingEventsCount"
+          :value="loading || eventsError ? '—' : upcomingEventsCount"
           :icon="APP_ICONS.TRENDING_UP"
           tone="purple"
         />
         <VStatCard
           :label="t('chart.kpiResponseRate')"
-          :value="`${responseRatePercent}%`"
+          :value="loading || responseError ? '—' : `${responseRatePercent}%`"
           :icon="APP_ICONS.MESSAGE_REPLY"
           tone="green"
-          :progress="responseRatePercent"
+          :progress="loading || responseError ? 0 : responseRatePercent"
         />
         <VStatCard
           :label="t('chart.kpiTotalDocs')"
-          :value="activeDocumentsCount"
+          :value="loading || documentsError ? '—' : activeDocumentsCount"
           :icon="APP_ICONS.DOCUMENTS"
           tone="amber"
         />
@@ -67,9 +67,18 @@
             </div>
             <div
               class="chart-wrapper"
-              :class="{ 'chart-wrapper--empty': loading || !hasEventsChartData }"
+              :class="{ 'chart-wrapper--empty': loading || eventsError || !hasEventsChartData }"
             >
               <VLoadingState v-if="loading" :message="t('chart.loadingEvents')" />
+              <VNoData
+                v-else-if="eventsError"
+                variant="chart"
+                compact
+                :title="eventsError"
+                :action-label="t('common.retry')"
+                :action-icon="APP_ICONS.REFRESH"
+                @action="refreshData"
+              />
               <Bar
                 v-else-if="hasEventsChartData"
                 :data="eventsChartData"
@@ -95,9 +104,18 @@
             </div>
             <div
               class="chart-wrapper"
-              :class="{ 'chart-wrapper--empty': loading || !hasResponseChartData }"
+              :class="{ 'chart-wrapper--empty': loading || responseError || !hasResponseChartData }"
             >
               <VLoadingState v-if="loading" :message="t('chart.loadingResponse')" />
+              <VNoData
+                v-else-if="responseError"
+                variant="notifications"
+                compact
+                :title="responseError"
+                :action-label="t('common.retry')"
+                :action-icon="APP_ICONS.REFRESH"
+                @action="refreshData"
+              />
               <Doughnut
                 v-else-if="hasResponseChartData"
                 :data="localizedResponseChartData"
@@ -136,9 +154,20 @@
             </div>
             <div
               class="chart-wrapper chart-wrapper--tall"
-              :class="{ 'chart-wrapper--empty': loading || !hasDocumentsChartData }"
+              :class="{
+                'chart-wrapper--empty': loading || documentsError || !hasDocumentsChartData,
+              }"
             >
               <VLoadingState v-if="loading" :message="t('chart.loadingDocuments')" />
+              <VNoData
+                v-else-if="documentsError"
+                variant="documents"
+                compact
+                :title="documentsError"
+                :action-label="t('common.retry')"
+                :action-icon="APP_ICONS.REFRESH"
+                @action="refreshData"
+              />
               <Line
                 v-else-if="hasDocumentsChartData"
                 :data="documentsChartData"
@@ -155,7 +184,12 @@
             </div>
           </div>
 
-          <ActiveDocumentStats :document-stats="documentStats" />
+          <ActiveDocumentStats
+            :document-stats="documentStats"
+            :loading="loading"
+            :error="documentsError"
+            @retry="refreshData"
+          />
         </div>
       </div>
     </div>
@@ -179,6 +213,9 @@ const { t } = useI18n()
 
 const {
   loading,
+  eventsError,
+  documentsError,
+  responseError,
   eventsData,
   activeDocumentsCount,
   documentsTimeType,
@@ -200,6 +237,7 @@ const {
   eventsChartOptionsWithHandler,
   documentsChartOptions,
   responseChartOptions,
+  refreshData,
   onEventsTimeTypeChange,
   onDocumentsTimeTypeChange,
 } = useChartPage()

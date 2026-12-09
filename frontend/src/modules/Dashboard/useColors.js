@@ -32,6 +32,7 @@ const TYPE_COLORS = Object.freeze({
 
 const STATUS_COLORS = Object.freeze({
   UPLOAD: 'primary',
+  READY: 'success',
   RESTORE: 'success',
   IN_PROGRESS: 'warning',
   DELETE: 'grey-darken-1',

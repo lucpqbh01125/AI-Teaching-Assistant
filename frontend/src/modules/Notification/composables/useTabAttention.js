@@ -1,5 +1,10 @@
-const APP_NAME = 'AI Teaching Assistant'
+import { translate } from '@/plugins/i18n'
+
 const FLASH_INTERVAL_MS = 1400
+
+function getAppName() {
+  return translate('app.name') || 'AI Teaching Assistant'
+}
 
 export function useTabAttention() {
   let interval = null
@@ -9,7 +14,8 @@ export function useTabAttention() {
   let currentCount = 0
 
   function baseTitle() {
-    return currentCount > 0 ? `(${currentCount}) ${APP_NAME}` : APP_NAME
+    const appName = getAppName()
+    return currentCount > 0 ? `(${currentCount}) ${appName}` : appName
   }
 
   function tick() {
@@ -78,7 +84,7 @@ export function useTabAttention() {
     }
     currentCount = 0
     messages = []
-    document.title = APP_NAME
+    document.title = getAppName()
   }
 
   return { addMessage, update, stopFlash, destroy }

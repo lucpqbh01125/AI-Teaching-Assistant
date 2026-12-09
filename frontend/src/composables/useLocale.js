@@ -14,7 +14,7 @@ export function useLocale() {
   })
 
   const currentLocaleInfo = computed(
-    () => SUPPORTED_LOCALES.find((item) => item.code === locale.value) || SUPPORTED_LOCALES[0]
+    () => SUPPORTED_LOCALES.find((item) => item.code === locale.value) || SUPPORTED_LOCALES[0],
   )
 
   const intlLocale = computed(() => resolveIntlLocale(locale.value))

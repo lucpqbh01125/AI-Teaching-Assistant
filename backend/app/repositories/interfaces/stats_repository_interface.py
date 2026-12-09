@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 
 class StatsRepositoryInterface(ABC):
@@ -21,13 +21,13 @@ class StatsRepositoryInterface(ABC):
 
     @abstractmethod
     def get_document_timestamps_since(
-        self, owner_id: int, since: datetime
+        self, owner_id: int, since: datetime, *, until: Optional[datetime] = None
     ) -> List[datetime]:
         raise NotImplementedError
 
     @abstractmethod
     def get_event_timestamps_since(
-        self, owner_id: int, since: datetime
+        self, owner_id: int, since: datetime, *, until: Optional[datetime] = None
     ) -> List[datetime]:
         raise NotImplementedError
 

@@ -43,16 +43,17 @@ class TemplateService(TemplateServiceInterface):
 
     def get_templates(
         self,
+        *,
+        user_id: int,
         category: Optional[str] = None,
-        user_id: Optional[int] = None,
         skip: int = DEFAULT_SKIP,
         limit: int = DEFAULT_LIMIT,
     ) -> List[Template]:
         return self._template_repo.list_templates(
+            owner_id=user_id,
             skip=skip,
             limit=limit,
             category=category,
-            owner_id=user_id,
         )
 
     def get_template(self, template_id: int, user_id: int) -> Template:
@@ -105,12 +106,12 @@ class TemplateService(TemplateServiceInterface):
         )
 
     def render_template(self, template_content: str, data: Dict[str, Any]) -> str:
-        result = template_content
-        for var in self._extract_variables(template_content):
-            value = _resolve_nested_value(data, var)
-            if value is not None:
-                result = result.replace("{{" + var + "}}", str(value))
-        return result
+        """Single-pass variable substitution preventing second-order template injection."""
+        def _replace(match: re.Match) -> str:
+            value = _resolve_nested_value(data, match.group(1))
+            return str(value) if value is not None else match.group(0)
+
+        return _VARIABLE_PATTERN.sub(_replace, template_content)
 
     @staticmethod
     def _extract_variables(content: str) -> List[str]:

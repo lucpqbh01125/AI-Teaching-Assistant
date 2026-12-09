@@ -1,8 +1,10 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import { STORAGE_KEYS } from '@/constants'
 import { vuetify } from '@/plugins/vuetify'
+import { StorageService } from '@/services/storage.service'
 
-const THEME_STORAGE_KEY = 'app_theme'
+const THEME_STORAGE_KEY = STORAGE_KEYS.THEME
 
 function applyDocumentTheme(themeName) {
   const normalized = themeName === 'dark' ? 'dark' : 'light'
@@ -13,16 +15,11 @@ function applyDocumentTheme(themeName) {
   if (vuetify?.theme?.global?.name) {
     vuetify.theme.global.name.value = normalized
   }
-  if (typeof window !== 'undefined') {
-    window.localStorage.setItem(THEME_STORAGE_KEY, normalized)
-  }
+  StorageService.set(THEME_STORAGE_KEY, normalized)
 }
 
 export const useThemeStore = defineStore('theme', () => {
-  const initial =
-    typeof window !== 'undefined' && window.localStorage.getItem(THEME_STORAGE_KEY) === 'dark'
-      ? 'dark'
-      : 'light'
+  const initial = StorageService.get(THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light'
 
   const theme = ref(initial)
   const isDark = computed(() => theme.value === 'dark')

@@ -1,7 +1,7 @@
 """SQLAlchemy implementation of StatsRepositoryInterface with accurate unread counting."""
 
 from datetime import datetime
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from sqlalchemy import and_, case, func, or_
 from sqlalchemy.orm import Session
@@ -16,6 +16,7 @@ from models.notification import (
     NotificationType,
 )
 from repositories.interfaces.stats_repository_interface import StatsRepositoryInterface
+from utils.datetime_utils import to_utc
 
 
 class StatsRepository(StatsRepositoryInterface):
@@ -32,19 +33,25 @@ class StatsRepository(StatsRepositoryInterface):
         week_ago: datetime,
         two_weeks_ago: datetime,
     ) -> Dict[str, int]:
+        now_utc = to_utc(now)
+        today_start_utc = to_utc(today_start)
+        today_end_utc = to_utc(today_end)
+        week_ago_utc = to_utc(week_ago)
+        two_weeks_ago_utc = to_utc(two_weeks_ago)
+
         doc_row = (
             self.db.query(
                 func.count(Document.id),
                 func.coalesce(
-                    func.sum(case((Document.created_at >= week_ago, 1), else_=0)), 0
+                    func.sum(case((Document.created_at >= week_ago_utc, 1), else_=0)), 0
                 ),
                 func.coalesce(
                     func.sum(
                         case(
                             (
                                 and_(
-                                    Document.created_at >= two_weeks_ago,
-                                    Document.created_at < week_ago,
+                                    Document.created_at >= two_weeks_ago_utc,
+                                    Document.created_at < week_ago_utc,
                                 ),
                                 1,
                             ),
@@ -72,8 +79,8 @@ class StatsRepository(StatsRepositoryInterface):
                         case(
                             (
                                 and_(
-                                    Event.start_time >= today_start,
-                                    Event.start_time <= today_end,
+                                    Event.end_time >= today_start_utc,
+                                    Event.start_time < today_end_utc,
                                 ),
                                 1,
                             ),
@@ -82,7 +89,7 @@ class StatsRepository(StatsRepositoryInterface):
                     ),
                     0,
                 ),
-                func.coalesce(func.sum(case((Event.start_time > now, 1), else_=0)), 0),
+                func.coalesce(func.sum(case((Event.start_time >= now_utc, 1), else_=0)), 0),
             )
             .filter(Event.owner_id == owner_id)
             .one()
@@ -130,51 +137,51 @@ class StatsRepository(StatsRepositoryInterface):
         }
 
     def get_document_timestamps_since(
-        self, owner_id: int, since: datetime
+        self, owner_id: int, since: datetime, *, until: Optional[datetime] = None
     ) -> List[datetime]:
-        rows = (
-            self.db.query(Document.created_at)
-            .filter(
-                Document.owner_id == owner_id,
-                Document.is_deleted.is_(False),
-                Document.created_at >= since,
-            )
-            .all()
+        query = self.db.query(Document.created_at).filter(
+            Document.owner_id == owner_id,
+            Document.is_deleted.is_(False),
+            Document.created_at >= to_utc(since),
         )
-        return [row[0] for row in rows if row[0] is not None]
+        if until is not None:
+            query = query.filter(Document.created_at <= to_utc(until))
+        return [row[0] for row in query.all() if row[0] is not None]
 
     def get_event_timestamps_since(
-        self, owner_id: int, since: datetime
+        self, owner_id: int, since: datetime, *, until: Optional[datetime] = None
     ) -> List[datetime]:
-        rows = (
-            self.db.query(Event.start_time)
-            .filter(Event.owner_id == owner_id, Event.start_time >= since)
-            .all()
+        query = self.db.query(Event.start_time).filter(
+            Event.owner_id == owner_id,
+            Event.start_time >= to_utc(since),
         )
-        return [row[0] for row in rows if row[0] is not None]
+        if until is not None:
+            query = query.filter(Event.start_time <= to_utc(until))
+        return [row[0] for row in query.all() if row[0] is not None]
 
     def get_activity_counts_since(
         self, owner_id: int, since: datetime
     ) -> Tuple[int, int, int]:
+        since_utc = to_utc(since)
         new_documents = (
             self.db.query(func.count(Document.id))
             .filter(
                 Document.owner_id == owner_id,
                 Document.is_deleted.is_(False),
-                Document.created_at >= since,
+                Document.created_at >= since_utc,
             )
             .scalar()
             or 0
         )
         new_events = (
             self.db.query(func.count(Event.id))
-            .filter(Event.owner_id == owner_id, Event.created_at >= since)
+            .filter(Event.owner_id == owner_id, Event.created_at >= since_utc)
             .scalar()
             or 0
         )
         new_notifications = (
             self.db.query(func.count(Notification.id))
-            .filter(Notification.user_id == owner_id, Notification.created_at >= since)
+            .filter(Notification.user_id == owner_id, Notification.created_at >= since_utc)
             .scalar()
             or 0
         )

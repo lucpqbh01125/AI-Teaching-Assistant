@@ -16,7 +16,9 @@ export function useNotifications() {
     unreadCount,
     isLoading,
     isLoadingMore,
+    isMarkingAll,
     hasMore,
+    error,
     updatingIds,
   } = storeToRefs(store)
 
@@ -25,7 +27,9 @@ export function useNotifications() {
     unreadCount,
     loading: isLoading,
     isLoadingMore,
+    isMarkingAll,
     hasMore,
+    error,
     updatingIds,
     isNotificationUnread,
     loadNotifications: store.fetchInitial,

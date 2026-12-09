@@ -13,6 +13,7 @@ from schemas.folder import (
     FolderListResponse,
     FolderMove,
     FolderResponse,
+    FolderRestoreResponse,
     FolderTrashResponse,
     FolderTreeResponse,
     FolderUpdate,
@@ -22,7 +23,7 @@ from services.interfaces import FolderServiceInterface
 router = APIRouter()
 
 
-@router.post("/", response_model=dict)
+@router.post("/", response_model=FolderRestoreResponse)
 def create_folder(
     folder_data: FolderCreate,
     folder_service: FolderServiceInterface = Depends(get_folder_service),
@@ -83,7 +84,7 @@ def get_folder_details(
     return folder_service.get_folder_details(folder_id, current_user.id)
 
 
-@router.put("/{folder_id}", response_model=dict)
+@router.put("/{folder_id}", response_model=FolderRestoreResponse)
 def update_folder(
     folder_update: FolderUpdate,
     folder_id: int = Path(..., gt=0),

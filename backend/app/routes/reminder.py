@@ -4,7 +4,8 @@ from typing import List, Optional, Union
 
 from fastapi import APIRouter, Depends
 
-from core.exceptions import ForbiddenError
+from core.constants import MAX_REMINDER_BATCH_SIZE
+from core.exceptions import BadRequestError, ForbiddenError
 from dependencies.deps import verify_internal_or_authenticated
 from dependencies.services import get_reminder_service
 from models.user import User
@@ -29,13 +30,20 @@ def process_reminder(
 
 
 @router.post("/send_reminder")
-async def api_send_reminder(
+def api_send_reminder(
     payload: Union[SendReminderItem, List[SendReminderItem]],
     reminder_service: ReminderServiceInterface = Depends(get_reminder_service),
     caller: Optional[User] = Depends(verify_internal_or_authenticated),
 ):
-    """Deliver reminder(s) as in-app notifications for a single item or batch list."""
+    """Deliver reminder(s) as in-app notifications for a single item or bounded batch list."""
     items = payload if isinstance(payload, list) else [payload]
+    if not items:
+        raise BadRequestError("At least one reminder item is required")
+    if len(items) > MAX_REMINDER_BATCH_SIZE:
+        raise BadRequestError(
+            f"Batch size exceeds maximum limit of {MAX_REMINDER_BATCH_SIZE} items"
+        )
+
     if caller is not None:
         scoped_items: List[SendReminderItem] = []
         for item in items:
@@ -44,7 +52,7 @@ async def api_send_reminder(
             scoped_items.append(item.model_copy(update={"owner_id": caller.id}))
         items = scoped_items
 
-    results = await reminder_service.send_reminders(items)
+    results = reminder_service.send_reminders(items)
     if isinstance(payload, list):
         return {"results": results, "count": len(results)}
     return results[0]

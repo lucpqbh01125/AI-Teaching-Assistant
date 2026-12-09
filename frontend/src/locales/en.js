@@ -3,7 +3,7 @@ export default {
     name: 'AI Teaching Assistant',
     shortName: 'AI Assistant',
     userFallback: 'User',
-    emailPlaceholder: 'email@example.com',
+    emailPlaceholder: "email{'@'}example.com",
   },
   common: {
     save: 'Save',
@@ -34,7 +34,12 @@ export default {
     download: 'Download',
     copy: 'Copy',
     copied: 'Copied to clipboard!',
+    retry: 'Retry',
+    noResults: 'No matching results',
     errorOccurred: 'Something went wrong. Please try again.',
+    unsavedTitle: 'Discard unsaved changes?',
+    unsavedMessage: 'You have unsaved changes. Are you sure you want to close without saving?',
+    discardChanges: 'Discard',
   },
   nav: {
     home: 'Home',
@@ -54,6 +59,7 @@ export default {
     switchLanguage: 'Switch language',
     mobileNav: 'Mobile navigation',
     more: 'More',
+    accountMenu: 'Account menu',
   },
   routes: {
     dashboard: 'Dashboard',
@@ -190,6 +196,7 @@ export default {
       priority: 'PRIORITY',
       statuses: {
         UPLOAD: 'UPLOAD',
+        READY: 'READY',
         RESTORE: 'RESTORE',
         IN_PROGRESS: 'IN PROGRESS',
         DELETE: 'DELETE',
@@ -208,6 +215,7 @@ export default {
   notifications: {
     title: 'Notifications',
     unreadCount: '{count} unread',
+    markAllRead: 'Mark all read',
     empty: 'No notifications',
     loadMore: 'Load more notifications',
     announcementFallback: 'Notification',
@@ -239,6 +247,8 @@ export default {
   calendar: {
     toolbarSubtitle: 'Plan classes, deadlines, and smart reminders in one schedule',
     eventsCount: '{count} events',
+    previousMonth: 'Previous month',
+    nextMonth: 'Next month',
     addEvent: 'New Event',
     allTypes: 'All Types',
     editEvent: 'Edit Event',
@@ -317,6 +327,7 @@ export default {
     allDocuments: 'All Documents',
     filesCount: '{count} Files',
     recent: 'Recent',
+    processAi: 'Extract text for AI',
     table: {
       name: 'Name',
       size: 'Size',
@@ -341,12 +352,15 @@ export default {
       folderDeleteFailed: 'Failed to delete folder.',
       folderUploadSuccess: 'File uploaded into folder successfully!',
       folderUploadFailed: 'Failed to upload file into folder.',
+      processSuccess: 'Document processed for AI successfully!',
+      processFailed: 'Failed to process document for AI.',
     },
     confirm: {
       deleteFileTitle: 'Move Document to Trash',
       deleteFileMessage: 'Are you sure you want to move "{name}" to the Recycle Bin?',
       deleteFolderTitle: 'Move Folder to Trash',
-      deleteFolderMessage: 'Are you sure you want to move folder "{name}" and its contents to the Recycle Bin?',
+      deleteFolderMessage:
+        'Are you sure you want to move folder "{name}" and its contents to the Recycle Bin?',
     },
   },
   trash: {
@@ -361,6 +375,7 @@ export default {
     searchPlaceholder: 'Search bin...',
     selectedSingle: '{count} item selected',
     selectedPlural: '{count} items selected',
+    restore: 'Restore',
     restoreSelected: 'Restore Selected',
     deleteSelected: 'Delete Selected',
     table: {
@@ -395,7 +410,8 @@ export default {
   },
   chart: {
     bannerTitle: 'Learning & Teaching Analytics',
-    bannerSubtitle: 'Track event cadence, notification response rates, and document activity in real time',
+    bannerSubtitle:
+      'Track event cadence, notification response rates, and document activity in real time',
     kpiTotalEvents: 'Total Events',
     kpiUpcomingEvents: 'Upcoming Events',
     kpiResponseRate: 'Response Rate',
@@ -432,10 +448,9 @@ export default {
   },
   helpCenter: {
     title: 'How can we help you?',
-    subtitlePrefix: 'Explore our',
+    subtitle:
+      'Explore our {link} for answers to your questions and assistance with your teaching and learning workflow.',
     subtitleLink: 'AI Assistant',
-    subtitleMiddle: 'for answers to your questions and assistance with',
-    subtitleEnd: 'your teaching and learning workflow.',
     searchPlaceholder: 'Search your keyword',
     popularTopicsLabel: 'Popular topics:',
     learnMore: 'Learn More →',
@@ -498,7 +513,8 @@ export default {
     statsEvents: 'Upcoming Events',
     statsCompletion: 'Profile',
     personalInfoTitle: 'Personal & Academic Information',
-    personalInfoDescription: 'Manage your identity, academic role, institution, and contact details.',
+    personalInfoDescription:
+      'Manage your identity, academic role, institution, and contact details.',
     nameLabel: 'Full Name',
     namePlaceholder: 'Enter your full name',
     emailLabel: 'Email Address',
@@ -564,7 +580,8 @@ export default {
     },
     trash: {
       title: 'Recycle Bin is empty',
-      description: 'Deleted documents and folders will appear here for 30 days before permanent removal.',
+      description:
+        'Deleted documents and folders will appear here for 30 days before permanent removal.',
     },
     calendar: {
       title: 'No events scheduled',
@@ -590,25 +607,35 @@ export default {
   errors: {
     unexpected: 'An unexpected error occurred. Please try again.',
     network: 'Network error. Please check your connection and try again.',
+    timeout: 'Request timed out. Please try again.',
     forbidden: 'You do not have permission to perform this action.',
     notFound: 'Requested resource was not found.',
     server: 'Server error. Please try again later.',
+    loadFailed: 'Failed to load data. Please try again.',
+    maxFileSizeNote: '(max {size} MB)',
+    newNotificationsCount: 'You have {count} new notifications',
+    unsavedLeaveTitle: 'Unsaved Changes',
+    unsavedLeaveMessage: 'You have unsaved changes. Are you sure you want to leave this page?',
+    partialDeleteSummary: 'Deleted {deleted} items; {failed} items could not be deleted.',
   },
   templates: {
     bannerTitle: 'Teaching Templates Library',
-    bannerSubtitle: 'Create reusable announcements, homework briefs, and feedback templates with dynamic variables.',
+    bannerSubtitle:
+      'Create reusable announcements, homework briefs, and feedback templates with dynamic variables.',
     createNew: 'New Template',
     createTitle: 'Create Template',
     editTitle: 'Edit Template',
     searchPlaceholder: 'Search templates by title or content...',
     emptyTitle: 'No templates yet',
-    emptyDesc: 'Create your first template using {{student_name}} or {{course}} placeholders.',
+    emptyDesc:
+      "Create your first template using {'{{student_name}}'} or {'{{course}}'} placeholders.",
     nameLabel: 'Template Name',
     namePlaceholder: 'e.g. Assignment Deadline Reminder',
     categoryLabel: 'Category',
     contentLabel: 'Template Content',
-    contentPlaceholder: 'Hello {{student_name}}, please submit {{assignment}} before {{deadline}}...',
-    variableHint: 'Use {{variable_name}} placeholders for automatic live preview substitution.',
+    contentPlaceholder:
+      "Hello {'{{student_name}}'}, please submit {'{{assignment}}'} before {'{{deadline}}'}...",
+    variableHint: "Use {'{{variable_name}}'} placeholders for automatic live preview substitution.",
     preview: 'Preview',
     renderedOutput: 'Rendered Preview',
     validationRequired: 'Please enter both template name and content.',

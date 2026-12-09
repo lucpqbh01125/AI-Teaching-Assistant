@@ -3,7 +3,12 @@
 from typing import Any, Dict, Optional, Tuple
 
 from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP
-from core.exceptions import BadRequestError, NotFoundError, ensure_owned_resource
+from core.exceptions import (
+    BadRequestError,
+    ForbiddenError,
+    NotFoundError,
+    ensure_owned_resource,
+)
 from models.notification import (
     Notification,
     NotificationEventStatus,
@@ -15,6 +20,7 @@ from repositories.interfaces.event_repository_interface import EventRepositoryIn
 from repositories.interfaces.notification_repository_interface import (
     NotificationRepositoryInterface,
 )
+from repositories.interfaces.user_repository_interface import UserRepositoryInterface
 from schemas.notification import (
     NotificationCreate,
     NotificationListResponse,
@@ -55,10 +61,12 @@ class NotificationService(NotificationServiceInterface):
     def __init__(
         self,
         notification_repo: NotificationRepositoryInterface,
-        event_repo: Optional[EventRepositoryInterface] = None,
+        event_repo: EventRepositoryInterface,
+        user_repo: UserRepositoryInterface,
     ) -> None:
         self._notification_repo = notification_repo
         self._event_repo = event_repo
+        self._user_repo = user_repo
 
     def _get_owned_notification(
         self, notification_id: int, user_id: int
@@ -75,14 +83,23 @@ class NotificationService(NotificationServiceInterface):
         target_user_id: Optional[int] = None,
     ) -> NotificationResponse:
         """Create a notification for target_user_id after validating event_id ownership."""
-        user_id = (
-            target_user_id if target_user_id is not None else notification_data.user_id
-        )
+        if target_user_id is not None:
+            if (
+                notification_data.user_id is not None
+                and notification_data.user_id != target_user_id
+            ):
+                raise ForbiddenError("Cannot create notifications for another user")
+            user_id = target_user_id
+        else:
+            if notification_data.user_id is None:
+                raise BadRequestError("user_id is required")
+            user_id = notification_data.user_id
+            if self._user_repo.get_by_id(user_id) is None:
+                raise NotFoundError(f"User {user_id} not found")
 
         if (
             notification_data.notification_type == NotificationType.EVENT
             and notification_data.event_id is not None
-            and self._event_repo is not None
         ):
             event = self._event_repo.get_by_id(notification_data.event_id)
             ensure_owned_resource(event, user_id, resource_name="Event")

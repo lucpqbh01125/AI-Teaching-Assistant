@@ -7,6 +7,14 @@ services:
         "uvicorn.workers.UvicornWorker",
         "--workers",
         "2",
+        "--timeout",
+        "60",
+        "--graceful-timeout",
+        "30",
+        "--max-requests",
+        "1000",
+        "--max-requests-jitter",
+        "100",
         "--bind",
         "0.0.0.0:8000",
         "main:app",
@@ -14,5 +22,19 @@ services:
     environment:
       - ENVIRONMENT=production
       - PYTHONPATH=/app/app
+      - SCHEDULER_ENABLED=false
     volumes:
       - ./uploads:/app/uploads
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    command: ["python", "-m", "workers.scheduler_runner"]
+    environment:
+      - ENVIRONMENT=production
+      - PYTHONPATH=/app/app
+      - SCHEDULER_ENABLED=true
+    depends_on:
+      - api

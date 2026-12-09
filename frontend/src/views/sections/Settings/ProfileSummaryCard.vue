@@ -39,7 +39,7 @@
           <div class="profile-meta-pills">
             <span v-if="department || institution" class="meta-pill">
               <VIcon :icon="APP_ICONS.SCHOOL" size="0.9286rem" />
-              <span>{{ [department, institution].filter(Boolean).join(' â€¢ ') }}</span>
+              <span>{{ [department, institution].filter(Boolean).join(' • ') }}</span>
             </span>
             <span v-if="phone" class="meta-pill">
               <VIcon :icon="APP_ICONS.PHONE" size="0.9286rem" />
@@ -120,11 +120,13 @@ defineEmits(['toggle-edit'])
 const { t } = useI18n()
 
 const initials = computed(() => {
-  const trimmed = (props.name || '').trim()
+  const trimmed = String(props.name || '').trim()
   if (!trimmed) return ''
   const parts = trimmed.split(/\s+/).filter(Boolean)
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+  if (parts.length === 1) return Array.from(parts[0]).slice(0, 2).join('').toUpperCase()
+  const firstChar = Array.from(parts[0])[0] || ''
+  const lastChar = Array.from(parts[parts.length - 1])[0] || ''
+  return `${firstChar}${lastChar}`.toUpperCase()
 })
 </script>
 

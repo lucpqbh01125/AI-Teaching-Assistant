@@ -1,3 +1,4 @@
+import { APP_DOM_EVENTS } from '@/constants'
 import { createDebounce } from '@/utils/debounce'
 
 export class ChartEventHandler {
@@ -11,15 +12,15 @@ export class ChartEventHandler {
   }
 
   registerEventListeners() {
-    window.addEventListener('document-deleted', this.handleRefreshEvent)
-    window.addEventListener('document-restored', this.handleRefreshEvent)
-    window.addEventListener('events-updated', this.handleRefreshEvent)
+    window.addEventListener(APP_DOM_EVENTS.DOCUMENT_DELETED, this.handleRefreshEvent)
+    window.addEventListener(APP_DOM_EVENTS.DOCUMENT_RESTORED, this.handleRefreshEvent)
+    window.addEventListener(APP_DOM_EVENTS.EVENTS_UPDATED, this.handleRefreshEvent)
   }
 
   unregisterEventListeners() {
     this.debouncedRefresh.cancel()
-    window.removeEventListener('document-deleted', this.handleRefreshEvent)
-    window.removeEventListener('document-restored', this.handleRefreshEvent)
-    window.removeEventListener('events-updated', this.handleRefreshEvent)
+    window.removeEventListener(APP_DOM_EVENTS.DOCUMENT_DELETED, this.handleRefreshEvent)
+    window.removeEventListener(APP_DOM_EVENTS.DOCUMENT_RESTORED, this.handleRefreshEvent)
+    window.removeEventListener(APP_DOM_EVENTS.EVENTS_UPDATED, this.handleRefreshEvent)
   }
 }

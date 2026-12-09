@@ -12,6 +12,7 @@
         <button
           type="button"
           class="calendar-nav__btn"
+          :title="t('calendar.previousMonth', 'Previous month')"
           :aria-label="t('calendar.previousMonth', 'Previous month')"
           @click="$emit('previous-month')"
         >
@@ -21,6 +22,7 @@
         <button
           type="button"
           class="calendar-nav__btn"
+          :title="t('calendar.nextMonth', 'Next month')"
           :aria-label="t('calendar.nextMonth', 'Next month')"
           @click="$emit('next-month')"
         >
@@ -149,13 +151,13 @@ const props = defineProps({
 defineEmits(['previous-month', 'next-month', 'select-date'])
 
 const activeEvents = computed(() =>
-  Array.isArray(props.selectedDateEvents) ? props.selectedDateEvents : props.todaysEvents
+  Array.isArray(props.selectedDateEvents) ? props.selectedDateEvents : props.todaysEvents,
 )
 
 const activeEventsHeading = computed(() =>
   props.isSelectedToday || !props.selectedDateLabel
     ? t('dashboard.calendar.todaysEvents')
-    : t('dashboard.calendar.selectedDateEvents', { date: props.selectedDateLabel })
+    : t('dashboard.calendar.selectedDateEvents', { date: props.selectedDateLabel }),
 )
 </script>
 
@@ -378,15 +380,6 @@ const activeEventsHeading = computed(() =>
   display: inline-flex;
   align-items: center;
   justify-content: center;
-}
-
-.no-events {
-  color: var(--color-slate-500);
-  font-size: 0.9286rem;
-  text-align: center;
-  padding: 1rem 0.5714rem;
-  background: var(--color-slate-50);
-  border-radius: var(--radius-md, 0.7143rem);
 }
 
 .event-list {

@@ -8,6 +8,7 @@
       exact-active-class=""
       class="mobile-bottom-nav__item"
       :class="{ 'mobile-bottom-nav__item--active': route.path === item.route }"
+      :aria-label="t(item.labelKey)"
     >
       <span class="mobile-bottom-nav__icon-wrap">
         <VIcon
@@ -25,6 +26,7 @@
       type="button"
       class="mobile-bottom-nav__item"
       :class="{ 'mobile-bottom-nav__item--active': layoutStore.mobileMenuOpen }"
+      :aria-label="t('nav.more')"
       @click="layoutStore.toggleMobileMenu()"
     >
       <span class="mobile-bottom-nav__icon-wrap">
@@ -57,7 +59,7 @@ const { isMobile, isIphone5 } = useResponsive()
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 180;
+  z-index: var(--z-bottom-nav, 180);
   height: calc(var(--bottom-nav-h, 4.2857rem) + var(--safe-bottom, 0rem));
   padding: 0.3571rem 0.4286rem calc(0.3571rem + var(--safe-bottom, 0rem));
   background: var(--color-surface-alpha-92);
@@ -66,7 +68,7 @@ const { isMobile, isIphone5 } = useResponsive()
   border-top: 0.0714rem solid var(--color-slate-200);
   box-shadow: 0 -0.2857rem 1.2857rem var(--color-ink-alpha-08);
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   align-items: center;
   gap: 0.1429rem;
 }

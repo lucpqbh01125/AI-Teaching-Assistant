@@ -12,6 +12,7 @@ import {
 } from 'chart.js'
 import { CHART_COLORS } from '@/constants'
 import { getAppIntlLocale, translate } from '@/plugins/i18n'
+import { parseToDate } from '@/utils/timezone'
 
 ChartJS.register(
   CategoryScale,
@@ -22,7 +23,7 @@ ChartJS.register(
   Title,
   Tooltip,
   Legend,
-  ArcElement
+  ArcElement,
 )
 
 const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
@@ -33,13 +34,7 @@ function safePercentage(value, total) {
 }
 
 function parseLocalIsoDate(label) {
-  if (typeof label === 'string') {
-    const match = label.match(/^(\d{4})-(\d{2})-(\d{2})$/)
-    if (match) {
-      return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
-    }
-  }
-  return new Date(label)
+  return parseToDate(label)
 }
 
 export const eventsChartOptions = {
@@ -85,8 +80,10 @@ export const eventsChartOptions = {
       borderWidth: 1,
       callbacks: {
         title(context) {
-          const date = parseLocalIsoDate(context[0].label)
-          if (Number.isNaN(date.getTime())) return context[0].label
+          const rawLabel = context?.[0]?.label
+          if (!rawLabel) return ''
+          const date = parseLocalIsoDate(rawLabel)
+          if (!date) return rawLabel
           return date.toLocaleDateString(getAppIntlLocale(), {
             weekday: 'long',
             year: 'numeric',
@@ -111,7 +108,7 @@ export const eventsChartOptions = {
         callback(value) {
           const rawLabel = this.getLabelForValue(value)
           const date = parseLocalIsoDate(rawLabel)
-          if (Number.isNaN(date.getTime())) return rawLabel
+          if (!date) return rawLabel
           const dayLabel = translate(`dashboard.uploadChart.days.${DAY_KEYS[date.getDay()]}`)
           return `${dayLabel} ${date.getDate()}`
         },

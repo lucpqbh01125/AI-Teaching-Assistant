@@ -1,4 +1,5 @@
 import { STORAGE_KEYS } from '@/constants'
+import { StorageService } from '@/services/storage.service'
 import en from './en'
 import vi from './vi'
 
@@ -12,7 +13,9 @@ export const DEFAULT_LOCALE = 'vi'
 const VALID_CODES = new Set(SUPPORTED_LOCALES.map((item) => item.code))
 
 export function normalizeLocale(code) {
-  const normalized = String(code || '').toLowerCase().trim()
+  const normalized = String(code || '')
+    .toLowerCase()
+    .trim()
   if (VALID_CODES.has(normalized)) return normalized
   if (normalized.startsWith('en')) return 'en'
   if (normalized.startsWith('vi')) return 'vi'
@@ -20,22 +23,14 @@ export function normalizeLocale(code) {
 }
 
 export function getInitialLocale() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEYS.USER_LANGUAGE)
-    if (saved) return normalizeLocale(saved)
-  } catch {
-    // Ignore storage read failures in private browsing
-  }
+  const saved = StorageService.get(STORAGE_KEYS.USER_LANGUAGE)
+  if (saved) return normalizeLocale(saved)
   return DEFAULT_LOCALE
 }
 
 export function persistLocale(code) {
   const normalized = normalizeLocale(code)
-  try {
-    localStorage.setItem(STORAGE_KEYS.USER_LANGUAGE, normalized)
-  } catch {
-    // Ignore storage write failures
-  }
+  StorageService.set(STORAGE_KEYS.USER_LANGUAGE, normalized)
   return normalized
 }
 

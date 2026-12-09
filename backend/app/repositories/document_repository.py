@@ -3,8 +3,8 @@
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Sequence, Union
 
-from sqlalchemy import and_, desc
-from sqlalchemy.orm import Query, Session, joinedload
+from sqlalchemy import and_, case, desc, or_
+from sqlalchemy.orm import Query, Session, joinedload, undefer
 
 from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP, DEFAULT_TRASH_RETENTION_DAYS
 from models.document import Document, DocumentStatus
@@ -88,13 +88,15 @@ class DocumentRepository(BaseRepository[Document], DocumentRepositoryInterface):
         *,
         include_deleted: bool = False,
         folder_id: Optional[Union[int, str]] = None,
+        load_folder: bool = True,
     ) -> List[Document]:
+        query = self._build_owner_query(
+            owner_id, include_deleted=include_deleted, folder_id=folder_id
+        )
+        if load_folder:
+            query = query.options(joinedload(Document.folder))
         return (
-            self._build_owner_query(
-                owner_id, include_deleted=include_deleted, folder_id=folder_id
-            )
-            .options(joinedload(Document.folder))
-            .order_by(desc(Document.created_at), desc(Document.id))
+            query.order_by(desc(Document.created_at), desc(Document.id))
             .offset(skip)
             .limit(limit)
             .all()
@@ -111,17 +113,49 @@ class DocumentRepository(BaseRepository[Document], DocumentRepositoryInterface):
             owner_id, include_deleted=include_deleted, folder_id=folder_id
         ).count()
 
+    _UPDATABLE_FIELDS = frozenset({"original_name", "folder_id"})
+
     def update_document(
         self, document: Document, document_update: DocumentUpdate
     ) -> Document:
         update_data = document_update.model_dump(exclude_unset=True)
-        if "status" in update_data and isinstance(update_data["status"], DocumentStatus):
-            update_data["status"] = update_data["status"].value
         for key, value in update_data.items():
-            setattr(document, key, value)
+            if key in self._UPDATABLE_FIELDS:
+                setattr(document, key, value)
         self.db.commit()
         self.db.refresh(document)
         return document
+
+    def claim_for_processing(self, document_id: int) -> bool:
+        updated = (
+            self.db.query(Document)
+            .filter(
+                Document.id == document_id,
+                Document.is_deleted.is_(False),
+                or_(
+                    Document.status.in_(
+                        [DocumentStatus.UPLOADED.value, DocumentStatus.FAILED.value]
+                    ),
+                    and_(
+                        Document.status == DocumentStatus.READY.value,
+                        or_(
+                            Document.extracted_char_count.is_(None),
+                            Document.extracted_char_count == 0,
+                        ),
+                    ),
+                ),
+            )
+            .update(
+                {
+                    Document.status: DocumentStatus.PROCESSING.value,
+                    Document.processing_error: None,
+                    Document.updated_at: utc_now(),
+                },
+                synchronize_session=False,
+            )
+        )
+        self.db.commit()
+        return int(updated) > 0
 
     def update_processing_result(
         self,
@@ -134,6 +168,7 @@ class DocumentRepository(BaseRepository[Document], DocumentRepositoryInterface):
         document.status = status
         if extracted_text is not None:
             document.extracted_text = extracted_text
+            document.extracted_char_count = len(extracted_text)
         document.processing_error = processing_error
         self.db.commit()
         self.db.refresh(document)
@@ -142,11 +177,12 @@ class DocumentRepository(BaseRepository[Document], DocumentRepositoryInterface):
     def list_ready_with_text(self, owner_id: int, limit: int = 8) -> List[Document]:
         return (
             self.db.query(Document)
+            .options(undefer(Document.extracted_text))
             .filter(
                 Document.owner_id == owner_id,
                 Document.is_deleted.is_(False),
-                Document.extracted_text.isnot(None),
-                Document.extracted_text != "",
+                Document.status == DocumentStatus.READY.value,
+                Document.extracted_char_count > 0,
             )
             .order_by(desc(Document.updated_at), desc(Document.id))
             .limit(limit)
@@ -178,9 +214,10 @@ class DocumentRepository(BaseRepository[Document], DocumentRepositoryInterface):
     ) -> Document:
         document.status = (
             DocumentStatus.READY.value
-            if document.extracted_text
+            if (document.extracted_char_count or 0) > 0
             else DocumentStatus.UPLOADED.value
         )
+        document.processing_error = None
         document.is_deleted = False
         document.deleted_at = None
         if set_folder or folder_id is not None:
@@ -189,6 +226,117 @@ class DocumentRepository(BaseRepository[Document], DocumentRepositoryInterface):
             self.db.commit()
             self.db.refresh(document)
         return document
+
+    def bulk_soft_delete_by_ids(
+        self,
+        document_ids: Sequence[int],
+        *,
+        owner_id: int,
+        deleted_at: Optional[datetime] = None,
+        commit: bool = False,
+    ) -> int:
+        ids = list(set(document_ids))
+        if not ids:
+            return 0
+        ts = deleted_at or utc_now()
+        updated = (
+            self.db.query(Document)
+            .filter(
+                Document.id.in_(ids),
+                Document.owner_id == owner_id,
+                Document.is_deleted.is_(False),
+            )
+            .update(
+                {
+                    Document.status: DocumentStatus.DELETED.value,
+                    Document.is_deleted: True,
+                    Document.deleted_at: ts,
+                },
+                synchronize_session=False,
+            )
+        )
+        if commit:
+            self.db.commit()
+        return int(updated)
+
+    def bulk_restore_by_ids(
+        self,
+        document_ids: Sequence[int],
+        *,
+        owner_id: int,
+        commit: bool = False,
+    ) -> int:
+        ids = list(set(document_ids))
+        if not ids:
+            return 0
+        restored_status = case(
+            (Document.extracted_char_count > 0, DocumentStatus.READY.value),
+            else_=DocumentStatus.UPLOADED.value,
+        )
+        updated = (
+            self.db.query(Document)
+            .filter(
+                Document.id.in_(ids),
+                Document.owner_id == owner_id,
+                Document.is_deleted.is_(True),
+            )
+            .update(
+                {
+                    Document.status: restored_status,
+                    Document.processing_error: None,
+                    Document.is_deleted: False,
+                    Document.deleted_at: None,
+                },
+                synchronize_session=False,
+            )
+        )
+        if commit:
+            self.db.commit()
+        return int(updated)
+
+    def bulk_hard_delete_by_ids(
+        self,
+        document_ids: Sequence[int],
+        *,
+        owner_id: int,
+        commit: bool = False,
+    ) -> int:
+        ids = list(set(document_ids))
+        if not ids:
+            return 0
+        deleted = (
+            self.db.query(Document)
+            .filter(
+                Document.id.in_(ids),
+                Document.owner_id == owner_id,
+            )
+            .delete(synchronize_session=False)
+        )
+        if commit:
+            self.db.commit()
+        return int(deleted)
+
+    def bulk_hard_delete_by_folder_ids(
+        self,
+        folder_ids: Sequence[int],
+        *,
+        owner_id: int,
+        commit: bool = False,
+    ) -> int:
+        ids = list(set(folder_ids))
+        if not ids:
+            return 0
+        deleted = (
+            self.db.query(Document)
+            .filter(
+                Document.folder_id.in_(ids),
+                Document.owner_id == owner_id,
+            )
+            .delete(synchronize_session=False)
+        )
+        if commit:
+            self.db.commit()
+        return int(deleted)
 
     def list_trash_by_owner(
         self,

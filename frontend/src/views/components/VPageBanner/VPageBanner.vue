@@ -65,24 +65,44 @@ defineProps({
 }
 
 .v-page-banner--indigo {
-  background: linear-gradient(135deg, var(--color-accent-50) 0%, var(--color-surface) 62%, var(--color-primary-50) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--color-accent-50) 0%,
+    var(--color-surface) 62%,
+    var(--color-primary-50) 100%
+  );
   color: var(--color-accent-600);
   border-color: var(--color-accent-200);
 }
 
 .v-page-banner--emerald {
-  background: linear-gradient(135deg, var(--color-success-50) 0%, var(--color-surface) 62%, var(--color-primary-50) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--color-success-50) 0%,
+    var(--color-surface) 62%,
+    var(--color-primary-50) 100%
+  );
   color: var(--color-success-700);
   border-color: var(--color-success-200);
 }
 
 .v-page-banner--slate {
-  background: linear-gradient(135deg, var(--color-surface-subtle) 0%, var(--color-surface) 65%, var(--color-bg) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--color-surface-subtle) 0%,
+    var(--color-surface) 65%,
+    var(--color-bg) 100%
+  );
   color: var(--color-text-secondary);
 }
 
 .v-page-banner--rose {
-  background: linear-gradient(135deg, var(--color-danger-50) 0%, var(--color-surface) 62%, var(--color-warning-50) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--color-danger-50) 0%,
+    var(--color-surface) 62%,
+    var(--color-warning-50) 100%
+  );
   color: var(--color-danger-600);
   border-color: var(--color-danger-200);
 }

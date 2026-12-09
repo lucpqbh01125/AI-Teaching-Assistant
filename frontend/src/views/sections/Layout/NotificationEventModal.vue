@@ -9,16 +9,11 @@
   >
     <p class="notif-modal__message">{{ payload?.message }}</p>
     <div v-if="payload?.created_at" class="notif-modal__time">
-      {{ formatTimeAgo(payload.created_at) }}
+      {{ formatTimeAgo(payload.created_at, nowTick) }}
     </div>
 
     <template #footer>
-      <VButton
-        variant="secondary"
-        size="sm"
-        :label="t('common.close')"
-        @click="$emit('close')"
-      />
+      <VButton variant="secondary" size="sm" :label="t('common.close')" @click="$emit('close')" />
       <VButton
         variant="primary"
         size="sm"
@@ -33,7 +28,8 @@
 <script setup>
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { APP_ICONS, ROUTES } from '@/constants'
+import { useNowTick } from '@/composables'
+import { APP_ICONS, ROUTE_NAMES, ROUTES } from '@/constants'
 import { formatTimeAgo } from '@/utils/date'
 import VButton from '@/views/components/VButton/VButton.vue'
 import VDialog from '@/views/components/VDialog/VDialog.vue'
@@ -46,10 +42,15 @@ defineProps({
 const emit = defineEmits(['close'])
 const router = useRouter()
 const { t } = useI18n()
+const { nowTick } = useNowTick()
 
 function goToCalendar() {
   emit('close')
-  router.push(ROUTES.CALENDAR)
+  if (router.hasRoute(ROUTE_NAMES.CALENDAR)) {
+    router.push({ name: ROUTE_NAMES.CALENDAR })
+  } else {
+    router.push(ROUTES.CALENDAR)
+  }
 }
 </script>
 
@@ -57,6 +58,7 @@ function goToCalendar() {
 .notif-modal__message {
   margin: 0;
   white-space: pre-line;
+  overflow-wrap: anywhere;
   line-height: 1.6;
   font-size: 0.9643rem;
   color: var(--color-slate-700);

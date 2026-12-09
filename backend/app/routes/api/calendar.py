@@ -5,6 +5,7 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Path, Query
 
+from core.constants import DEFAULT_UPCOMING_EVENTS_LIMIT, MAX_UPCOMING_EVENTS_LIMIT
 from dependencies.deps import PaginationParams, get_current_user, get_pagination
 from dependencies.services import get_event_service
 from models.user import User
@@ -44,7 +45,7 @@ def get_events(
 
 @router.get("/events/upcoming", response_model=List[EventResponse])
 def get_upcoming_events(
-    limit: int = Query(default=10, ge=1, le=100),
+    limit: int = Query(default=DEFAULT_UPCOMING_EVENTS_LIMIT, ge=1, le=MAX_UPCOMING_EVENTS_LIMIT),
     event_service: EventServiceInterface = Depends(get_event_service),
     current_user: User = Depends(get_current_user),
 ):

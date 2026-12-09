@@ -3,14 +3,16 @@
 from collections import defaultdict
 from typing import Dict, List, Optional, Union
 
-from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP, FilterBy, SortBy
+from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP, FilterBy, SortBy, TrashItemType
 from core.exceptions import ensure_owned_resource
+from repositories.base_repository import clamp_pagination
 from repositories.interfaces.document_repository_interface import DocumentRepositoryInterface
 from repositories.interfaces.folder_repository_interface import FolderRepositoryInterface
 from schemas.folder import FolderContentItem, FolderContentResponse, FolderResponse
 from services.interfaces.folder_content_service_interface import (
     FolderContentServiceInterface,
 )
+from utils.datetime_utils import to_utc
 from utils.file_handler import format_file_size, get_file_extension, get_file_type_label
 
 
@@ -46,7 +48,7 @@ def _compute_recursive_folder_sizes(
 def _apply_sorting(
     items: List[FolderContentItem], sort_by: Union[SortBy, str]
 ) -> List[FolderContentItem]:
-    key = sort_by.value if isinstance(sort_by, SortBy) else str(sort_by)
+    key = sort_by.value if isinstance(sort_by, SortBy) else str(sort_by).strip().lower()
 
     if key == SortBy.NAME_ASC.value:
         return sorted(items, key=lambda x: x.name.lower())
@@ -57,12 +59,12 @@ def _apply_sorting(
     if key == SortBy.SIZE_DESC.value:
         return sorted(items, key=lambda x: (x.size or x.total_size or 0), reverse=True)
     if key == SortBy.DATE_ASC.value:
-        return sorted(items, key=lambda x: x.created_at)
+        return sorted(items, key=lambda x: to_utc(x.created_at))
     if key == SortBy.TYPE_ASC.value:
         return sorted(items, key=lambda x: (x.type, x.name.lower()))
-    if key == "type_desc":
+    if key == SortBy.TYPE_DESC.value:
         return sorted(items, key=lambda x: (x.type, x.name.lower()), reverse=True)
-    return sorted(items, key=lambda x: x.created_at, reverse=True)
+    return sorted(items, key=lambda x: to_utc(x.created_at), reverse=True)
 
 
 def _apply_filtering(
@@ -72,7 +74,7 @@ def _apply_filtering(
 
     if key == FilterBy.ALL.value:
         return items
-    if key in (FilterBy.FOLDERS.value, "folder"):
+    if key in (FilterBy.FOLDERS.value, FilterBy.FOLDER.value):
         return [item for item in items if item.type == "folder"]
     if key == FilterBy.DOCUMENTS.value:
         return [item for item in items if item.type == "document"]
@@ -149,8 +151,15 @@ class FolderContentService(FolderContentServiceInterface):
                 }
             )
 
-        documents = self._document_repo.list_by_owner(
-            owner_id, skip=0, limit=10000, folder_id=folder_id
+        filter_key = (
+            filter_by.value if isinstance(filter_by, FilterBy) else str(filter_by).strip().lower()
+        )
+        documents = (
+            []
+            if filter_key in (FilterBy.FOLDERS.value, FilterBy.FOLDER.value)
+            else self._document_repo.list_by_owner(
+                owner_id, skip=0, limit=10000, folder_id=folder_id, load_folder=False
+            )
         )
 
         items: List[FolderContentItem] = []
@@ -161,7 +170,7 @@ class FolderContentService(FolderContentServiceInterface):
                 FolderContentItem(
                     id=folder.id,
                     name=folder.name,
-                    type="folder",
+                    type=TrashItemType.FOLDER.value,
                     document_count=doc_counts.get(folder.id, 0),
                     subfolder_count=sub_counts.get(folder.id, 0),
                     total_size=total_size,
@@ -179,7 +188,7 @@ class FolderContentService(FolderContentServiceInterface):
                 FolderContentItem(
                     id=doc.id,
                     name=display_name,
-                    type="document",
+                    type=TrashItemType.DOCUMENT.value,
                     size=doc.file_size,
                     size_formatted=format_file_size(doc.file_size),
                     file_type=file_type,
@@ -194,7 +203,8 @@ class FolderContentService(FolderContentServiceInterface):
         items = _apply_filtering(items, filter_by)
         total_items = len(items)
         items = _apply_sorting(items, sort_by)
-        paginated_items = items[skip : skip + limit]
+        safe_skip, safe_limit = clamp_pagination(skip, limit)
+        paginated_items = items[safe_skip : safe_skip + safe_limit]
 
         return FolderContentResponse(
             total=total_items,

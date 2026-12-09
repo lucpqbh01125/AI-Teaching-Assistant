@@ -1,9 +1,9 @@
 """Calendar event business logic with safe UTC partial updates and overlap checks."""
 
-from datetime import datetime, time, timezone
+from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP
+from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP, DEFAULT_UPCOMING_EVENTS_LIMIT
 from core.exceptions import BadRequestError, ConflictError, ensure_owned_resource
 from models.event import Event
 from repositories.interfaces.event_repository_interface import EventRepositoryInterface
@@ -15,7 +15,7 @@ from schemas.event import (
     EventUpdate,
 )
 from services.interfaces.event_service_interface import EventServiceInterface
-from utils.datetime_utils import to_utc, utc_now
+from utils.datetime_utils import to_utc, utc_day_bounds, utc_now
 
 
 class EventService(EventServiceInterface):
@@ -46,7 +46,9 @@ class EventService(EventServiceInterface):
             event_type=event_type,
             exclude_event_id=exclude_event_id,
         )
-        conflicts = self._event_repo.find_overlaps(owner_id, overlap_check)
+        conflicts = self._event_repo.find_overlaps(
+            owner_id, overlap_check, for_update=True
+        )
         if conflicts:
             first = conflicts[0]
             raise ConflictError(
@@ -82,15 +84,21 @@ class EventService(EventServiceInterface):
         )
 
     def list_today_events(self, owner_id: int) -> EventListResponse:
-        today = utc_now().date()
-        start_of_day = datetime.combine(today, time.min, tzinfo=timezone.utc)
-        end_of_day = datetime.combine(today, time.max, tzinfo=timezone.utc)
-        return self.list_events(
-            owner_id=owner_id,
-            skip=DEFAULT_SKIP,
-            limit=DEFAULT_LIMIT,
-            start_date=start_of_day,
-            end_date=end_of_day,
+        start_of_day, next_day_start = utc_day_bounds()
+        events = self._event_repo.list_by_owner(
+            owner_id,
+            DEFAULT_SKIP,
+            DEFAULT_LIMIT,
+            start_of_day,
+            next_day_start,
+            exclusive_end=True,
+        )
+        total = self._event_repo.count_by_owner(
+            owner_id, start_of_day, next_day_start, exclusive_end=True
+        )
+        return EventListResponse(
+            total=total,
+            items=[EventResponse.model_validate(event) for event in events],
         )
 
     def get_event(self, event_id: int, owner_id: int) -> EventResponse:
@@ -151,11 +159,13 @@ class EventService(EventServiceInterface):
         owner_id: int,
         overlap_check: EventOverlapCheck,
     ) -> List[EventResponse]:
-        conflicts = self._event_repo.find_overlaps(owner_id, overlap_check)
+        conflicts = self._event_repo.find_overlaps(
+            owner_id, overlap_check, for_update=True
+        )
         return [EventResponse.model_validate(event) for event in conflicts]
 
     def list_upcoming_events(
-        self, owner_id: int, limit: int = 10
+        self, owner_id: int, limit: int = DEFAULT_UPCOMING_EVENTS_LIMIT
     ) -> List[EventResponse]:
         upcoming = self._event_repo.list_upcoming(owner_id, utc_now(), limit)
         return [EventResponse.model_validate(event) for event in upcoming]

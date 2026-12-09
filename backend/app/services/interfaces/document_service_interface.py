@@ -66,10 +66,6 @@ class DocumentServiceInterface(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def check_latest_download_cache(self, owner_id: int) -> Dict[str, Any]:
-        raise NotImplementedError
-
-    @abstractmethod
     def clear_latest_download_cache(self, owner_id: int) -> Dict[str, Any]:
         raise NotImplementedError
 
@@ -101,7 +97,7 @@ class DocumentServiceInterface(ABC):
     def cleanup_expired_documents(
         self,
         *,
-        owner_id: Optional[int] = None,
+        owner_id: int,
         days: int = DEFAULT_TRASH_RETENTION_DAYS,
     ) -> Dict[str, Any]:
         raise NotImplementedError

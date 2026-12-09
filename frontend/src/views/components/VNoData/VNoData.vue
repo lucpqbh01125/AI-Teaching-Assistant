@@ -4,7 +4,11 @@
       <svg v-if="variant === 'documents'" viewBox="0 0 140 110" fill="none" class="v-no-data__svg">
         <circle cx="70" cy="56" r="46" fill="currentColor" opacity="0.08" />
         <rect x="30" y="34" width="66" height="50" rx="10" fill="currentColor" opacity="0.16" />
-        <path d="M30 42 C30 37 34 33 39 33 H56 L62 40 H96 V46 H30 Z" fill="currentColor" opacity="0.34" />
+        <path
+          d="M30 42 C30 37 34 33 39 33 H56 L62 40 H96 V46 H30 Z"
+          fill="currentColor"
+          opacity="0.34"
+        />
         <rect x="52" y="22" width="56" height="62" rx="10" fill="currentColor" opacity="0.22" />
         <rect x="62" y="36" width="32" height="6" rx="3" fill="currentColor" opacity="0.65" />
         <rect x="62" y="48" width="36" height="5" rx="2.5" fill="currentColor" opacity="0.38" />
@@ -21,7 +25,12 @@
         <rect x="78" y="46" width="6" height="30" rx="3" fill="currentColor" opacity="0.48" />
       </svg>
 
-      <svg v-else-if="variant === 'calendar'" viewBox="0 0 140 110" fill="none" class="v-no-data__svg">
+      <svg
+        v-else-if="variant === 'calendar'"
+        viewBox="0 0 140 110"
+        fill="none"
+        class="v-no-data__svg"
+      >
         <circle cx="70" cy="56" r="46" fill="currentColor" opacity="0.08" />
         <rect x="32" y="26" width="76" height="62" rx="12" fill="currentColor" opacity="0.18" />
         <rect x="32" y="26" width="76" height="18" rx="12" fill="currentColor" opacity="0.42" />
@@ -34,7 +43,12 @@
         <rect x="64" y="70" width="12" height="10" rx="3" fill="currentColor" opacity="0.28" />
       </svg>
 
-      <svg v-else-if="variant === 'notifications'" viewBox="0 0 140 110" fill="none" class="v-no-data__svg">
+      <svg
+        v-else-if="variant === 'notifications'"
+        viewBox="0 0 140 110"
+        fill="none"
+        class="v-no-data__svg"
+      >
         <circle cx="70" cy="56" r="46" fill="currentColor" opacity="0.08" />
         <path
           d="M70 24 C55 24 46 35 46 50 V66 L38 74 H102 L94 66 V50 C94 35 85 24 70 24 Z"
@@ -52,7 +66,12 @@
         />
       </svg>
 
-      <svg v-else-if="variant === 'search'" viewBox="0 0 140 110" fill="none" class="v-no-data__svg">
+      <svg
+        v-else-if="variant === 'search'"
+        viewBox="0 0 140 110"
+        fill="none"
+        class="v-no-data__svg"
+      >
         <circle cx="70" cy="56" r="46" fill="currentColor" opacity="0.08" />
         <circle cx="64" cy="50" r="24" stroke="currentColor" stroke-width="6" opacity="0.45" />
         <circle cx="64" cy="50" r="14" fill="currentColor" opacity="0.14" />
@@ -112,7 +131,16 @@ const props = defineProps({
     type: String,
     default: 'default',
     validator: (v) =>
-      ['default', 'documents', 'trash', 'calendar', 'notifications', 'activities', 'search', 'chart'].includes(v),
+      [
+        'default',
+        'documents',
+        'trash',
+        'calendar',
+        'notifications',
+        'activities',
+        'search',
+        'chart',
+      ].includes(v),
   },
   title: {
     type: String,

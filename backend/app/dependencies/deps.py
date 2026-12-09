@@ -1,7 +1,6 @@
 """Reusable FastAPI dependencies: DB sessions, authentication, constant-time internal key, pagination."""
 
 import hmac
-import logging
 from dataclasses import dataclass
 from typing import Generator, Optional
 
@@ -12,12 +11,10 @@ from sqlalchemy.orm import Session
 from core.config import settings
 from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP, ERR_NOT_AUTHENTICATED, MAX_LIMIT
 from core.exceptions import ForbiddenError, UnauthorizedError
-from core.security import decode_access_token
+from core.security import decode_access_token, verify_token_version
 from database.session import SessionLocal
 from models.user import User
 from repositories.user_repository import UserRepository
-
-logger = logging.getLogger(__name__)
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
@@ -49,7 +46,20 @@ def resolve_user_from_token(db: Session, token: str) -> Optional[User]:
         user_id = int(payload["sub"])
     except (TypeError, ValueError):
         return None
-    return UserRepository(db).get_by_id(user_id)
+    user = UserRepository(db).get_by_id(user_id)
+    if user is None or not verify_token_version(payload, user):
+        return None
+    return user
+
+
+@dataclass(frozen=True)
+class AuthenticatedUserSnapshot:
+    """Lightweight immutable user identity detached from any SQLAlchemy session."""
+
+    id: int
+    name: str
+    email: str
+    is_admin: bool = False
 
 
 def get_current_user(
@@ -61,6 +71,29 @@ def get_current_user(
     if user is None:
         raise UnauthorizedError(ERR_NOT_AUTHENTICATED)
     return user
+
+
+def get_current_user_detached(
+    token: str = Depends(oauth2_scheme),
+) -> AuthenticatedUserSnapshot:
+    """
+    Authenticate the caller using a short-lived DB session that closes immediately.
+    Use on async endpoints making long external I/O calls (e.g. LLM HTTP) so DB pool
+    connections are never held idle across network awaits.
+    """
+    db = SessionLocal()
+    try:
+        user = resolve_user_from_token(db, token)
+        if user is None:
+            raise UnauthorizedError(ERR_NOT_AUTHENTICATED)
+        return AuthenticatedUserSnapshot(
+            id=user.id,
+            name=user.name,
+            email=user.email,
+            is_admin=bool(getattr(user, "is_admin", False)),
+        )
+    finally:
+        db.close()
 
 
 def require_admin_user(current_user: User = Depends(get_current_user)) -> User:
@@ -92,11 +125,14 @@ def verify_internal_or_authenticated(
     if _is_valid_internal_key(x_internal_api_key):
         return None
 
-    if authorization and authorization.startswith("Bearer "):
-        token = authorization.split(" ", 1)[1].strip()
-        user = resolve_user_from_token(db, token)
-        if user is not None:
-            return user
+    if authorization:
+        scheme, _, raw_token = authorization.partition(" ")
+        token = raw_token.strip()
+        if scheme.lower() == "bearer" and token:
+            user = resolve_user_from_token(db, token)
+            if user is not None:
+                return user
+        raise UnauthorizedError(ERR_NOT_AUTHENTICATED)
 
     raise ForbiddenError("Valid internal API key or authentication token is required")
 

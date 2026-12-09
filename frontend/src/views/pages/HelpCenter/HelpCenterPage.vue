@@ -6,7 +6,15 @@
           <svg viewBox="0 0 600 220" fill="none" preserveAspectRatio="none" class="help-hero__svg">
             <circle cx="520" cy="40" r="95" fill="currentColor" opacity="0.1" />
             <circle cx="70" cy="195" r="80" fill="currentColor" opacity="0.08" />
-            <rect x="460" y="130" width="44" height="44" rx="12" fill="currentColor" opacity="0.09" />
+            <rect
+              x="460"
+              y="130"
+              width="44"
+              height="44"
+              rx="12"
+              fill="currentColor"
+              opacity="0.09"
+            />
           </svg>
         </div>
 
@@ -17,12 +25,11 @@
           </span>
 
           <h1 class="help-title">{{ t('helpCenter.title') }}</h1>
-          <p class="help-subtitle">
-            {{ t('helpCenter.subtitlePrefix') }}
-            <span class="support-link">{{ t('helpCenter.subtitleLink') }}</span>
-            {{ t('helpCenter.subtitleMiddle') }}
-            {{ t('helpCenter.subtitleEnd') }}
-          </p>
+          <i18n-t keypath="helpCenter.subtitle" tag="p" class="help-subtitle">
+            <template #link>
+              <span class="support-link">{{ t('helpCenter.subtitleLink') }}</span>
+            </template>
+          </i18n-t>
 
           <div class="search-section">
             <div class="search-container">
@@ -80,7 +87,11 @@
 
     <div id="faq" class="faq-contact-section">
       <HelpFaqSection :faqs="filteredFaqs" @toggle="toggleFaq" />
-      <HelpContactSection v-model:form="contactForm" @submit="submitContactForm" />
+      <HelpContactSection
+        v-model:form="contactForm"
+        :submitting="submitting"
+        @submit="submitContactForm"
+      />
     </div>
   </div>
 </template>
@@ -103,6 +114,7 @@ const {
   filteredHelpCards,
   filteredFaqs,
   contactForm,
+  submitting,
   toggleFaq,
   submitContactForm,
 } = useHelpCenter()

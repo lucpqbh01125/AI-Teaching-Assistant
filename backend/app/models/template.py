@@ -14,7 +14,7 @@ class Template(TimestampMixin, Base):
     name = Column(String(128), nullable=False, index=True)
     content = Column(Text, nullable=False)
     category = Column(String(64), nullable=False, index=True)
-    variables = Column(JSON, default=list)
+    variables = Column(JSON, default=list, nullable=False)
     owner_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
 
     owner = relationship("User", back_populates="templates")

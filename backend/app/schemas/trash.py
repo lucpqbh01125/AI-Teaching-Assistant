@@ -1,17 +1,17 @@
 """Pydantic schemas for Trash bulk operations."""
 
 from datetime import datetime
-from typing import List, Literal
+from typing import List
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from core.constants import MAX_BULK_TRASH_ITEMS
+from core.constants import MAX_BULK_TRASH_ITEMS, TrashItemType
 from utils.datetime_utils import utc_now
 
 
 class TrashItemIdentifier(BaseModel):
     id: int = Field(..., gt=0)
-    type: Literal["document", "folder"]
+    type: TrashItemType
 
 
 class BulkHardDeleteRequest(BaseModel):
@@ -20,7 +20,7 @@ class BulkHardDeleteRequest(BaseModel):
 
 class DeletedItemInfo(BaseModel):
     id: int
-    type: Literal["document", "folder"]
+    type: TrashItemType
     name: str
     deleted_at: datetime
 

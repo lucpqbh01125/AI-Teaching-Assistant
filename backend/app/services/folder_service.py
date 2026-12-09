@@ -1,9 +1,15 @@
 """Folder management business logic with recursive subtree delete/restore & cycle detection."""
 
-from collections import defaultdict, deque
+from collections import deque
 from typing import Any, Dict, List, Optional
 
-from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP, DEFAULT_TRASH_RETENTION_DAYS
+from core.constants import (
+    DEFAULT_LIMIT,
+    DEFAULT_SKIP,
+    DEFAULT_TRASH_RETENTION_DAYS,
+    MAX_TRASH_RETENTION_DAYS,
+    TRASH_EMPTY_BATCH_SIZE,
+)
 from core.exceptions import (
     BadRequestError,
     ConflictError,
@@ -26,6 +32,7 @@ from schemas.folder import (
 from services.interfaces.folder_service_interface import FolderServiceInterface
 from utils.datetime_utils import to_utc, utc_now
 from utils.file_handler import delete_file
+from utils.folder_tree import build_children_map, collect_subtree_folders
 
 
 def _to_folder_response(
@@ -56,48 +63,46 @@ class FolderService(FolderServiceInterface):
     def _collect_subtree_folders(self, root_folder_id: int, owner_id: int) -> List[Folder]:
         """Return root folder and all recursive descendant folders owned by owner_id."""
         all_folders = self._folder_repo.list_all_by_owner(owner_id)
-        by_id = {f.id: f for f in all_folders}
-        children_map: Dict[Optional[int], List[Folder]] = defaultdict(list)
-        for f in all_folders:
-            children_map[f.parent_id].append(f)
+        return collect_subtree_folders(root_folder_id, all_folders)
 
-        root = by_id.get(root_folder_id)
-        if root is None:
-            return []
-
-        result: List[Folder] = []
-        visited = set()
-        queue = deque([root])
-        while queue:
-            current = queue.popleft()
-            if current.id in visited:
-                continue
-            visited.add(current.id)
-            result.append(current)
-            for child in children_map.get(current.id, []):
-                if child.id not in visited:
-                    queue.append(child)
-        return result
-
-    def _ensure_no_folder_cycle(
+    def _lock_and_validate_reparent(
         self, folder_id: int, new_parent_id: Optional[int], owner_id: int
-    ) -> None:
-        """Prevent moving a folder into itself or any of its descendants."""
-        if new_parent_id is None:
-            return
-        if new_parent_id == folder_id:
-            raise BadRequestError("Folder cannot be moved into itself")
+    ) -> tuple[Folder, Optional[Folder]]:
+        """
+        Lock all active folders for owner_id BEFORE validating target parent and cycles
+        to prevent TOCTOU races and stale identity-map reads.
+        """
+        all_folders = self._folder_repo.list_all_active_by_owner(
+            owner_id, for_update=True
+        )
+        by_id = {f.id: f for f in all_folders}
+        folder = by_id.get(folder_id)
+        if folder is None:
+            # Distinguish 403 vs 404 when folder exists but belongs to another user
+            existing = self._folder_repo.get_active(folder_id)
+            ensure_owned_resource(existing, owner_id, resource_name="Folder")
+            raise NotFoundError("Folder not found")
 
-        all_folders = self._folder_repo.list_all_active_by_owner(owner_id)
-        parent_map = {f.id: f.parent_id for f in all_folders}
+        target_parent: Optional[Folder] = None
+        if new_parent_id is not None:
+            if new_parent_id == folder_id:
+                raise BadRequestError("Folder cannot be moved into itself")
+            target_parent = by_id.get(new_parent_id)
+            if target_parent is None:
+                existing_parent = self._folder_repo.get_active(new_parent_id)
+                ensure_owned_resource(existing_parent, owner_id, resource_name="Folder")
+                raise NotFoundError("Folder not found")
 
-        visited = {folder_id}
-        cursor = new_parent_id
-        while cursor is not None:
-            if cursor in visited:
-                raise BadRequestError("Cannot move a folder into one of its subfolders")
-            visited.add(cursor)
-            cursor = parent_map.get(cursor)
+            parent_map = {f.id: f.parent_id for f in all_folders}
+            visited = {folder_id}
+            cursor: Optional[int] = new_parent_id
+            while cursor is not None:
+                if cursor in visited:
+                    raise BadRequestError("Cannot move a folder into one of its subfolders")
+                visited.add(cursor)
+                cursor = parent_map.get(cursor)
+
+        return folder, target_parent
 
     def create_folder(self, folder_data: FolderCreate, owner_id: int) -> Dict[str, Any]:
         if folder_data.parent_id is not None:
@@ -155,10 +160,7 @@ class FolderService(FolderServiceInterface):
         doc_counts = self._folder_repo.get_document_counts_by_folder(
             owner_id, is_deleted=False
         )
-        children_map: Dict[Optional[int], List[Folder]] = defaultdict(list)
-
-        for folder in all_folders:
-            children_map[folder.parent_id].append(folder)
+        children_map = build_children_map(all_folders)
 
         def build_node(folder: Folder, visited: set) -> FolderTreeNode:
             visited.add(folder.id)
@@ -201,16 +203,16 @@ class FolderService(FolderServiceInterface):
         folder_update: FolderUpdate,
         owner_id: int,
     ) -> Dict[str, Any]:
-        folder = self._get_owned_active_folder(folder_id, owner_id)
-
         update_fields = folder_update.model_dump(exclude_unset=True)
-        target_parent_id = folder.parent_id
         if "parent_id" in update_fields:
             raw_parent = update_fields["parent_id"]
             target_parent_id = None if raw_parent in (None, 0) else raw_parent
-            if target_parent_id is not None:
-                self._get_owned_active_folder(target_parent_id, owner_id)
-                self._ensure_no_folder_cycle(folder_id, target_parent_id, owner_id)
+            folder, _ = self._lock_and_validate_reparent(
+                folder_id, target_parent_id, owner_id
+            )
+        else:
+            folder = self._get_owned_active_folder(folder_id, owner_id)
+            target_parent_id = folder.parent_id
 
         target_name = update_fields.get("name", folder.name)
         if (
@@ -259,7 +261,14 @@ class FolderService(FolderServiceInterface):
             docs = self._document_repo.list_in_folders(subtree_ids, owner_id=owner_id)
             file_paths = [doc.file_path for doc in docs if doc.file_path]
 
-            self._folder_repo.delete(folder)
+            # Bulk SQL delete avoids recursive ORM lazy-loading cascade storms and handles cycles safely
+            self._document_repo.bulk_hard_delete_by_folder_ids(
+                subtree_ids, owner_id=owner_id, commit=False
+            )
+            self._folder_repo.bulk_hard_delete_by_ids(
+                subtree_ids, owner_id=owner_id, commit=False
+            )
+            self._folder_repo.commit()
             for path in set(file_paths):
                 delete_file(path)
 
@@ -281,17 +290,22 @@ class FolderService(FolderServiceInterface):
         ]
         subtree_ids = [f.id for f in subtree_folders] or [folder_id]
 
-        for sub in subtree_folders:
-            self._folder_repo.soft_delete(sub, commit=False, deleted_at=deleted_ts)
+        self._folder_repo.bulk_soft_delete_by_ids(
+            subtree_ids, owner_id=owner_id, deleted_at=deleted_ts, commit=False
+        )
 
         docs = self._document_repo.list_in_folders(
             subtree_ids, owner_id=owner_id, is_deleted=False
         )
-        for doc in docs:
-            self._document_repo.soft_delete(doc, commit=False, deleted_at=deleted_ts)
+        if docs:
+            self._document_repo.bulk_soft_delete_by_ids(
+                [doc.id for doc in docs],
+                owner_id=owner_id,
+                deleted_at=deleted_ts,
+                commit=False,
+            )
 
         self._folder_repo.commit()
-        self._folder_repo.refresh(folder)
 
         return {
             "message": f"Folder '{folder_name}' moved to trash",
@@ -323,37 +337,75 @@ class FolderService(FolderServiceInterface):
                 f"Folder '{folder.name}' already exists in the restore destination"
             )
 
-        folder.parent_id = target_parent_id
+        folder_name = folder.name
         root_deleted_ts = to_utc(folder.deleted_at) if folder.deleted_at else None
 
-        subtree_folders = self._collect_subtree_folders(folder_id, owner_id)
+        all_folders = self._folder_repo.list_all_by_owner(owner_id)
+        children_map = build_children_map(all_folders)
+
+        # BFS strictly from root; only descend into children of actually-restored parents
+        # to prevent creating invisible active grandchildren under a still-trashed parent.
         restored_folder_ids: List[int] = []
-        for sub in subtree_folders:
-            if not sub.is_deleted:
+        child_folder_ids_to_restore: List[int] = []
+        visited = set()
+        queue = deque([folder])
+        while queue:
+            current = queue.popleft()
+            if current.id in visited:
                 continue
-            if sub.id == folder_id or root_deleted_ts is None or (
-                sub.deleted_at is not None
-                and abs((to_utc(sub.deleted_at) - root_deleted_ts).total_seconds()) <= 2
-            ):
-                self._folder_repo.restore(sub, commit=False)
-                restored_folder_ids.append(sub.id)
+            visited.add(current.id)
+            if not current.is_deleted:
+                continue
+            within_batch = (
+                current.id == folder_id
+                or root_deleted_ts is None
+                or (
+                    current.deleted_at is not None
+                    and abs((to_utc(current.deleted_at) - root_deleted_ts).total_seconds()) <= 2
+                )
+            )
+            if not within_batch:
+                continue
+            if current.id == folder_id:
+                self._folder_repo.restore(
+                    current, parent_id=target_parent_id, set_parent=True, commit=False
+                )
+            else:
+                child_folder_ids_to_restore.append(current.id)
+            restored_folder_ids.append(current.id)
+            for child in children_map.get(current.id, []):
+                if child.id not in visited:
+                    queue.append(child)
+
+        if child_folder_ids_to_restore:
+            self._folder_repo.bulk_restore_by_ids(
+                child_folder_ids_to_restore, owner_id=owner_id, commit=False
+            )
 
         docs = self._document_repo.list_in_folders(
             restored_folder_ids, owner_id=owner_id, is_deleted=True
         )
-        restored_docs = 0
-        for doc in docs:
-            if root_deleted_ts is None or (
+        doc_ids_to_restore = [
+            doc.id
+            for doc in docs
+            if root_deleted_ts is None
+            or (
                 doc.deleted_at is not None
                 and abs((to_utc(doc.deleted_at) - root_deleted_ts).total_seconds()) <= 2
-            ):
-                self._document_repo.restore(doc, commit=False)
-                restored_docs += 1
+            )
+        ]
+        restored_docs = (
+            self._document_repo.bulk_restore_by_ids(
+                doc_ids_to_restore, owner_id=owner_id, commit=False
+            )
+            if doc_ids_to_restore
+            else 0
+        )
 
         self._folder_repo.commit()
 
         return {
-            "message": f"Folder '{folder.name}' restored from trash",
+            "message": f"Folder '{folder_name}' restored from trash",
             "folder_id": folder_id,
             "parent_id": target_parent_id,
             "restored_at": utc_now().isoformat(),
@@ -394,14 +446,10 @@ class FolderService(FolderServiceInterface):
         move_data: FolderMove,
         owner_id: int,
     ) -> Dict[str, Any]:
-        folder = self._get_owned_active_folder(folder_id, owner_id)
         new_parent_id = move_data.new_parent_id
-        target_parent = (
-            self._get_owned_active_folder(new_parent_id, owner_id)
-            if new_parent_id is not None
-            else None
+        folder, target_parent = self._lock_and_validate_reparent(
+            folder_id, new_parent_id, owner_id
         )
-        self._ensure_no_folder_cycle(folder_id, new_parent_id, owner_id)
 
         if self._folder_repo.check_name_exists(
             folder.name, owner_id, new_parent_id, exclude_folder_id=folder_id
@@ -409,11 +457,12 @@ class FolderService(FolderServiceInterface):
             raise ConflictError(f"Folder '{folder.name}' already exists in destination")
 
         old_parent_id = folder.parent_id
-        self._folder_repo.update_folder(folder, FolderUpdate(parent_id=new_parent_id or 0))
+        folder_name = folder.name
         target_name = target_parent.name if target_parent else "Root"
+        self._folder_repo.update_folder(folder, FolderUpdate(parent_id=new_parent_id or 0))
 
         return {
-            "message": f"Folder '{folder.name}' moved to '{target_name}'",
+            "message": f"Folder '{folder_name}' moved to '{target_name}'",
             "folder_id": folder_id,
             "old_parent_id": old_parent_id,
             "new_parent_id": new_parent_id,
@@ -423,34 +472,46 @@ class FolderService(FolderServiceInterface):
     def cleanup_expired_folders(
         self,
         *,
-        owner_id: Optional[int] = None,
+        owner_id: int,
         days: int = DEFAULT_TRASH_RETENTION_DAYS,
     ) -> Dict[str, Any]:
-        """Permanently delete expired trash folders and all nested physical files."""
-        expired_folders = self._folder_repo.list_expired(days=days, owner_id=owner_id)
+        """Permanently delete expired trash folders for owner_id and all nested physical files."""
+        safe_days = max(1, min(int(days), MAX_TRASH_RETENTION_DAYS))
+        expired_folders = self._folder_repo.list_expired(
+            days=safe_days, owner_id=owner_id, limit=TRASH_EMPTY_BATCH_SIZE
+        )
+        if not expired_folders:
+            return {
+                "message": "Deleted 0 expired folders",
+                "deleted_count": 0,
+                "expiry_days": safe_days,
+                "cleanup_at": utc_now().isoformat(),
+            }
+
+        owner_folders = self._folder_repo.list_all_by_owner(owner_id)
         all_folder_ids = set()
         for folder in expired_folders:
-            subtree = self._collect_subtree_folders(folder.id, folder.owner_id)
-            all_folder_ids.update(f.id for f in subtree)
+            subtree = collect_subtree_folders(folder.id, owner_folders)
+            for node in subtree:
+                all_folder_ids.add(node.id)
             all_folder_ids.add(folder.id)
 
         docs = self._document_repo.list_in_folders(list(all_folder_ids), owner_id=owner_id)
         file_paths = [doc.file_path for doc in docs if doc.file_path]
 
-        # Delete only top-level expired folders (ORM cascade deletes nested children cleanly)
-        expired_id_set = {f.id for f in expired_folders}
-        roots = [f for f in expired_folders if f.parent_id not in expired_id_set]
-        for folder in roots:
-            self._folder_repo.delete(folder, commit=False)
-
-        if roots:
-            self._folder_repo.commit()
-            for path in set(file_paths):
-                delete_file(path)
+        self._document_repo.bulk_hard_delete_by_folder_ids(
+            list(all_folder_ids), owner_id=owner_id, commit=False
+        )
+        deleted_count = self._folder_repo.bulk_hard_delete_by_ids(
+            list(all_folder_ids), owner_id=owner_id, commit=False
+        )
+        self._folder_repo.commit()
+        for path in set(file_paths):
+            delete_file(path)
 
         return {
-            "message": f"Deleted {len(expired_folders)} expired folders",
-            "deleted_count": len(expired_folders),
-            "expiry_days": days,
+            "message": f"Deleted {deleted_count} expired folders",
+            "deleted_count": deleted_count,
+            "expiry_days": safe_days,
             "cleanup_at": utc_now().isoformat(),
         }

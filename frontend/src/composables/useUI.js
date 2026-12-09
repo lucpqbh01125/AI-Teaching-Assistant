@@ -34,7 +34,7 @@ export function useUI() {
       isResizing.value = true
       await refreshChartInstances()
       isResizing.value = false
-    }
+    },
   )
 
   const toggleDropdown = () => {

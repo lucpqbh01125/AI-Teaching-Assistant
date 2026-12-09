@@ -1,3 +1,4 @@
+import { ref } from 'vue'
 import { CalendarApi } from '@/api'
 import { DEFAULT_EVENT_TYPE_COLORS } from '@/constants'
 import { isCanceledError } from '@/utils/error'
@@ -5,7 +6,10 @@ import { normalizeListResponse } from '@/utils/list'
 import { logger } from '@/utils/logger'
 
 export function useEvents() {
+  const eventsError = ref(null)
+
   const fetchCalendarEvents = async ({ signal } = {}) => {
+    eventsError.value = null
     try {
       const res = await CalendarApi.getList({}, { signal, silentError: true })
       const { items } = normalizeListResponse(res)
@@ -20,6 +24,7 @@ export function useEvents() {
       }))
     } catch (error) {
       if (!isCanceledError(error)) {
+        eventsError.value = error
         logger.error('useEvents', 'Failed to fetch events', error)
       }
       return []
@@ -27,6 +32,7 @@ export function useEvents() {
   }
 
   return {
+    eventsError,
     fetchCalendarEvents,
   }
 }

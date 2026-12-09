@@ -1,7 +1,8 @@
 """Notification repository contract."""
 
 from abc import abstractmethod
-from typing import Any, Dict, List, Optional
+from datetime import datetime
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP
 from models.notification import (
@@ -25,7 +26,20 @@ class NotificationRepositoryInterface(BaseRepositoryInterface[Notification]):
         event_status: Optional[NotificationEventStatus],
         respond_status: Optional[NotificationRespondStatus],
         general_status: Optional[NotificationGeneralStatus],
+        commit: bool = True,
     ) -> Notification:
+        raise NotImplementedError
+
+    @abstractmethod
+    def get_existing_event_notification_pairs(
+        self, event_ids: Sequence[int]
+    ) -> Set[Tuple[int, int]]:
+        raise NotImplementedError
+
+    @abstractmethod
+    def mark_due_scheduled_general_sent(
+        self, now: datetime, *, commit: bool = False
+    ) -> int:
         raise NotImplementedError
 
     @abstractmethod

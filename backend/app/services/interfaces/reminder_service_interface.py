@@ -14,7 +14,7 @@ class ReminderServiceInterface(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    async def send_reminders(
+    def send_reminders(
         self, items: List[SendReminderItem]
     ) -> List[Dict[str, Any]]:
         raise NotImplementedError

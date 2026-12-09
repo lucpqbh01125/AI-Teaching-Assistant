@@ -1,4 +1,4 @@
-import { getHandler } from '@/modules/Notification/handlers/registry'
+import { useNotificationStore } from '@/stores/modules/notification'
 
 const NOTIFICATION_ICON = '/favicon.ico'
 
@@ -64,7 +64,7 @@ export function useSystemNotification() {
         // Ignore browser focus restrictions
       }
       if (notification) {
-        getHandler(notification.type || notification.notification_type)?.handle(notification)
+        void useNotificationStore().handleClick(notification)
       }
     }
 

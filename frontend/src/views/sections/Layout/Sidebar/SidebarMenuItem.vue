@@ -7,6 +7,7 @@
       :exact-active-class="item.route ? '' : undefined"
       :type="item.route ? undefined : 'button'"
       :title="isCollapsed ? itemLabel : ''"
+      :aria-label="isCollapsed ? itemLabel : undefined"
       :class="[
         'sidebar__menu-link',
         {
@@ -45,7 +46,7 @@ const isActive = computed(() => {
 })
 
 const itemLabel = computed(() =>
-  props.item.labelKey ? t(props.item.labelKey) : props.item.label || ''
+  props.item.labelKey ? t(props.item.labelKey) : props.item.label || '',
 )
 
 function handleClick() {

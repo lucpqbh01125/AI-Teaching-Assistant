@@ -4,12 +4,12 @@
     :class="{ 'is-dragging': isDragging, 'is-processing': processing }"
     role="button"
     tabindex="0"
-    @click="$emit('browse')"
-    @keydown.enter.prevent="$emit('browse')"
-    @keydown.space.prevent="$emit('browse')"
-    @dragenter.prevent="isDragging = true"
-    @dragover.prevent="isDragging = true"
-    @dragleave.prevent="isDragging = false"
+    @click="onBrowse"
+    @keydown.enter.prevent="onBrowse"
+    @keydown.space.prevent="onBrowse"
+    @dragenter.prevent="onDragEnter"
+    @dragover.prevent="onDragOver"
+    @dragleave.prevent="onDragLeave"
     @drop.prevent="onDrop"
   >
     <div class="upload-dropzone__icon">
@@ -35,7 +35,7 @@ import { useI18n } from 'vue-i18n'
 import { APP_ICONS } from '@/constants'
 import VIcon from '@/views/components/VIcon/VIcon.vue'
 
-defineProps({
+const props = defineProps({
   processing: {
     type: Boolean,
     default: false,
@@ -46,9 +46,35 @@ const emit = defineEmits(['browse', 'upload-file'])
 
 const { t } = useI18n()
 const isDragging = ref(false)
+let dragDepth = 0
+
+const onBrowse = () => {
+  if (props.processing) return
+  emit('browse')
+}
+
+const onDragEnter = () => {
+  if (props.processing) return
+  dragDepth += 1
+  isDragging.value = true
+}
+
+const onDragOver = () => {
+  if (props.processing) return
+  isDragging.value = true
+}
+
+const onDragLeave = () => {
+  dragDepth = Math.max(0, dragDepth - 1)
+  if (dragDepth === 0) {
+    isDragging.value = false
+  }
+}
 
 const onDrop = (event) => {
+  dragDepth = 0
   isDragging.value = false
+  if (props.processing) return
   const file = event?.dataTransfer?.files?.[0]
   if (file) {
     emit('upload-file', file)
@@ -66,13 +92,18 @@ const onDrop = (event) => {
   margin-bottom: var(--section-gap, 1.5rem);
   border-radius: var(--radius-lg, 1.1429rem);
   border: 0.1429rem dashed var(--color-primary-200);
-  background: linear-gradient(135deg, var(--color-primary-50) 0%, var(--color-white) 100%);
+  background: linear-gradient(135deg, var(--color-primary-50) 0%, var(--color-surface) 100%);
   cursor: pointer;
   transition:
     border-color 0.2s ease,
     background-color 0.2s ease,
     transform 0.2s ease,
     box-shadow 0.2s ease;
+}
+
+.upload-dropzone:focus-visible {
+  outline: 2px solid var(--color-primary-500);
+  outline-offset: 2px;
 }
 
 .upload-dropzone:hover,

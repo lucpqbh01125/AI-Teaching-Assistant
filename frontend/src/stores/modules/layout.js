@@ -9,6 +9,7 @@ export const useLayoutStore = defineStore('layout', {
     sidebarCollapsed: PreferenceStorage.getSidebarCollapsed(),
     mobileMenuOpen: false,
     dynamicBreadcrumbs: [],
+    isRouteLoading: false,
   }),
   actions: {
     setSidebarCollapsed(collapsed) {
@@ -32,6 +33,9 @@ export const useLayoutStore = defineStore('layout', {
     },
     clearDynamicBreadcrumbs() {
       this.dynamicBreadcrumbs = []
+    },
+    setRouteLoading(loading) {
+      this.isRouteLoading = Boolean(loading)
     },
   },
 })

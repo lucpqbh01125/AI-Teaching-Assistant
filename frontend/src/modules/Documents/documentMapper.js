@@ -21,7 +21,10 @@ export function resolveItemBadgeClass(item) {
 }
 
 export function mapFolderItem(folder) {
-  const totalSize = Number(folder?.total_size ?? 0)
+  const rawTotalSize = folder?.total_size
+  const hasSize = rawTotalSize !== null && rawTotalSize !== undefined && rawTotalSize !== ''
+  const parsedSize = hasSize ? Number(rawTotalSize) : null
+  const totalSize = parsedSize !== null && Number.isFinite(parsedSize) ? parsedSize : null
   const formattedSize = folder?.total_size_formatted || formatFileSize(totalSize)
   return {
     id: folder.id,
@@ -39,7 +42,10 @@ export function mapFolderItem(folder) {
 
 export function mapDocumentItem(doc, { fromFolderContents = false } = {}) {
   const name = fromFolderContents ? doc.name : doc.original_name || doc.filename
-  const fileSize = Number(fromFolderContents ? doc.size ?? 0 : doc.file_size ?? 0)
+  const rawSize = fromFolderContents ? doc.size : doc.file_size
+  const hasSize = rawSize !== null && rawSize !== undefined && rawSize !== ''
+  const parsedSize = hasSize ? Number(rawSize) : null
+  const fileSize = parsedSize !== null && Number.isFinite(parsedSize) ? parsedSize : null
   return {
     ...doc,
     filename: name,
@@ -62,14 +68,15 @@ export function mapDocumentToGridItem(doc) {
 }
 
 export function mapFolderToGridItem(folder) {
+  const rawSize = folder.total_size
   return {
     id: folder.id,
     name: folder.name,
     displayName: folder.name,
-    displaySize: folder.displaySize || folder.total_size_formatted || formatFileSize(folder.total_size || 0),
-    size: folder.total_size || 0,
-    file_size: folder.total_size || 0,
-    total_size: folder.total_size || 0,
+    displaySize: folder.displaySize || folder.total_size_formatted || formatFileSize(rawSize),
+    size: rawSize ?? null,
+    file_size: rawSize ?? null,
+    total_size: rawSize ?? null,
     total_size_formatted: folder.total_size_formatted,
     created_at: folder.created_at || null,
     type: 'folder',

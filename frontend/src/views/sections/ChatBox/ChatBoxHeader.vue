@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="chat-box-header">
     <div class="chat-box-header__brand">
       <div class="chat-box-header__avatar">
@@ -15,6 +15,7 @@
         type="button"
         class="chat-box-header__icon-btn"
         :title="t('chatbot.clearConversation')"
+        :aria-label="t('chatbot.clearConversation')"
         @click="$emit('clear')"
       >
         <VIcon :icon="APP_ICONS.CHAT_CLEAR" size="1.2857rem" />
@@ -23,6 +24,7 @@
         type="button"
         class="chat-box-header__icon-btn"
         :title="t('common.close')"
+        :aria-label="t('common.close')"
         @click="$emit('close')"
       >
         <VIcon :icon="APP_ICONS.CLOSE" size="1.4286rem" />
@@ -108,7 +110,9 @@ const displayTitle = computed(() => props.title || t('chatbot.title'))
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .chat-box-header__icon-btn:hover {

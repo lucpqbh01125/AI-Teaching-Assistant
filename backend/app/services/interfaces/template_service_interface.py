@@ -21,8 +21,9 @@ class TemplateServiceInterface(ABC):
     @abstractmethod
     def get_templates(
         self,
+        *,
+        user_id: int,
         category: Optional[str] = None,
-        user_id: Optional[int] = None,
         skip: int = DEFAULT_SKIP,
         limit: int = DEFAULT_LIMIT,
     ) -> List[Template]:

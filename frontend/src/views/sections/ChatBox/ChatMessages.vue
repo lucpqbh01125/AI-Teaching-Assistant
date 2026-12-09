@@ -77,7 +77,7 @@ const showQuickPrompts = computed(
     !props.isLoadingHistory &&
     !props.isTyping &&
     props.messages.length <= 1 &&
-    props.quickPrompts.length > 0
+    props.quickPrompts.length > 0,
 )
 
 const scrollToBottom = async () => {

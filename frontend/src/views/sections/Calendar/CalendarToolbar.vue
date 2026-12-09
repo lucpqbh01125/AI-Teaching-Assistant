@@ -29,6 +29,8 @@
     <div class="calendar-toolbar__filters" role="tablist" :aria-label="t('calendar.eventType')">
       <button
         type="button"
+        role="tab"
+        :aria-selected="selectedType === 'all'"
         class="type-chip"
         :class="{ 'is-active': selectedType === 'all' }"
         @click="$emit('select-type', 'all')"
@@ -40,6 +42,8 @@
         v-for="type in EVENT_TYPE_OPTIONS"
         :key="type"
         type="button"
+        role="tab"
+        :aria-selected="selectedType === type"
         class="type-chip"
         :class="{ 'is-active': selectedType === type }"
         @click="$emit('select-type', type)"

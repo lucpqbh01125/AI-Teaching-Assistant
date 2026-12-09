@@ -9,10 +9,10 @@ export function getDocumentCounts(docs) {
       (doc) =>
         doc.status === DOCUMENT_STATUS.READY ||
         doc.status === DOCUMENT_STATUS.COMPLETED ||
-        doc.status === DOCUMENT_STATUS.PROCESSED
+        doc.status === DOCUMENT_STATUS.PROCESSED,
     ).length,
     deleted: safeDocs.filter(
-      (doc) => DELETED_DOCUMENT_STATUSES.includes(doc.status) || doc.is_deleted === true
+      (doc) => DELETED_DOCUMENT_STATUSES.includes(doc.status) || doc.is_deleted === true,
     ).length,
   }
 }
@@ -66,11 +66,7 @@ function buildPeriods(timeType, weekStartsOn = 0) {
     months.push({
       value: `month-${i}`,
       label:
-        i === 0
-          ? translate('chart.thisMonth')
-          : i === 1
-            ? translate('chart.lastMonth')
-            : monthName,
+        i === 0 ? translate('chart.thisMonth') : i === 1 ? translate('chart.lastMonth') : monthName,
       startDate: monthStart,
       endDate: monthEnd,
     })

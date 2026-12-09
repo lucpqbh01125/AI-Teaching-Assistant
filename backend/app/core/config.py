@@ -6,6 +6,9 @@ from pathlib import Path
 from typing import List
 
 from dotenv import load_dotenv
+from sqlalchemy.engine import URL
+
+from core.constants import ALLOWED_JWT_ALGORITHMS, FORBIDDEN_EXTENSIONS
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +26,13 @@ _INSECURE_INTERNAL_KEYS = {
     "change-me-to-a-strong-internal-api-key",
     "dev-only-internal-key-change-in-production",
 }
+_INSECURE_DB_PASSWORDS = {
+    "",
+    "dev_local_password",
+    "change_me_db_password",
+    "password",
+    "root",
+}
 
 
 def _parse_bool(value: str | None, default: bool = False) -> bool:
@@ -33,6 +43,18 @@ def _parse_bool(value: str | None, default: bool = False) -> bool:
 
 def _parse_csv(value: str) -> List[str]:
     return [item.strip() for item in value.split(",") if item.strip()]
+
+
+def _parse_allowed_extensions(raw: str) -> List[str]:
+    extensions: List[str] = []
+    for item in _parse_csv(raw):
+        cleaned = item.lstrip(".").lower()
+        if not cleaned:
+            continue
+        normalized = f".{cleaned}"
+        if normalized not in FORBIDDEN_EXTENSIONS:
+            extensions.append(normalized)
+    return extensions
 
 
 def _resolve_environment() -> str:
@@ -57,6 +79,7 @@ class Settings:
     APP_VERSION: str = os.getenv("APP_VERSION", "2.0.0")
     ENVIRONMENT: str = _resolve_environment()
     DEBUG_MODE: bool = _parse_bool(os.getenv("DEBUG_MODE"), default=False)
+    LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO").strip().upper()
 
     # Database settings
     DATABASE_URL_OVERRIDE: str = os.getenv("DATABASE_URL", "").strip()
@@ -100,15 +123,12 @@ class Settings:
     UPLOAD_DIR: Path = Path(os.getenv("UPLOAD_DIR", str(BASE_DIR / "uploads"))).resolve()
     MAX_UPLOAD_SIZE_MB: int = int(os.getenv("MAX_UPLOAD_SIZE_MB", "20"))
     MAX_FILE_SIZE: int = int(os.getenv("MAX_FILE_SIZE", str(MAX_UPLOAD_SIZE_MB * 1024 * 1024)))
-    ALLOWED_EXTENSIONS: List[str] = [
-        ext.lower()
-        for ext in _parse_csv(
-            os.getenv(
-                "ALLOWED_EXTENSIONS",
-                ".pdf,.docx,.pptx,.xlsx,.txt,.png,.jpg,.jpeg,.webp",
-            )
+    ALLOWED_EXTENSIONS: List[str] = _parse_allowed_extensions(
+        os.getenv(
+            "ALLOWED_EXTENSIONS",
+            ".pdf,.docx,.pptx,.xlsx,.txt,.png,.jpg,.jpeg,.webp",
         )
-    ]
+    )
 
     # Background scheduler
     SCHEDULER_ENABLED: bool = _parse_bool(
@@ -129,28 +149,56 @@ class Settings:
     AI_SERVICE_URL: str = os.getenv("AI_SERVICE_URL", "").strip()
 
     def validate_security(self) -> None:
+        is_deployed = self.ENVIRONMENT in {"production", "staging"}
+
+        if self.ALGORITHM not in ALLOWED_JWT_ALGORITHMS:
+            raise RuntimeError(
+                f"Unsupported JWT ALGORITHM '{self.ALGORITHM}'. "
+                f"Allowed: {sorted(ALLOWED_JWT_ALGORITHMS)}"
+            )
+
         if self.SECRET_KEY in _INSECURE_SECRET_DEFAULTS or len(self.SECRET_KEY) < 32:
             message = (
                 "SECRET_KEY is weak or using an insecure default value; "
                 "set a strong >=32-char SECRET_KEY in environment."
             )
-            if self.ENVIRONMENT == "production":
+            if is_deployed:
                 raise RuntimeError(message)
             logger.warning(message)
 
-        if self.ENVIRONMENT == "production" and self.INTERNAL_API_KEY in _INSECURE_INTERNAL_KEYS:
+        if is_deployed and self.INTERNAL_API_KEY in _INSECURE_INTERNAL_KEYS:
             raise RuntimeError(
-                "INTERNAL_API_KEY must be explicitly configured with a strong secret in production."
+                "INTERNAL_API_KEY must be explicitly configured with a strong secret in staging/production."
             )
+
+        if (
+            is_deployed
+            and not self.DATABASE_URL_OVERRIDE
+            and self.DB_PASSWORD in _INSECURE_DB_PASSWORDS
+        ):
+            raise RuntimeError(
+                "DB_PASSWORD must not use an insecure default value in staging/production."
+            )
+
+        if "*" in self.CORS_ORIGINS:
+            message = "CORS_ORIGINS must not contain wildcard '*' when allow_credentials=True."
+            if is_deployed:
+                raise RuntimeError(message)
+            logger.warning("%s Stripping '*' from CORS_ORIGINS.", message)
+            self.CORS_ORIGINS[:] = [origin for origin in self.CORS_ORIGINS if origin != "*"]
 
     @property
     def database_url(self) -> str:
         if self.DATABASE_URL_OVERRIDE:
             return self.DATABASE_URL_OVERRIDE
-        return (
-            f"mysql+pymysql://{self.DB_USER}:{self.DB_PASSWORD}"
-            f"@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
-        )
+        return URL.create(
+            drivername="mysql+pymysql",
+            username=self.DB_USER,
+            password=self.DB_PASSWORD,
+            host=self.DB_HOST,
+            port=self.DB_PORT,
+            database=self.DB_NAME,
+        ).render_as_string(hide_password=False)
 
 
 settings = Settings()

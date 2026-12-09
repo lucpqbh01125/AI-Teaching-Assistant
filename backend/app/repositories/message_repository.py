@@ -59,6 +59,8 @@ class MessageRepository(BaseRepository[Message], MessageRepositoryInterface):
             .all()
         )
 
+    _UPDATABLE_FIELDS = frozenset({"threadId", "content", "dName"})
+
     def update_message(
         self, message_id: int, owner_id: int, message_update: MessageUpdate
     ) -> Optional[Message]:
@@ -66,7 +68,8 @@ class MessageRepository(BaseRepository[Message], MessageRepositoryInterface):
         if db_message is None:
             return None
         for field, value in message_update.model_dump(exclude_unset=True).items():
-            setattr(db_message, field, value)
+            if field in self._UPDATABLE_FIELDS:
+                setattr(db_message, field, value)
         self.db.commit()
         self.db.refresh(db_message)
         return db_message

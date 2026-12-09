@@ -1,4 +1,5 @@
 import { getAppIntlLocale, translate } from '@/plugins/i18n'
+import { parseToDate } from '@/utils/timezone'
 
 /**
  * Shared local-date and relative-time formatting helpers.
@@ -12,9 +13,8 @@ function pad2(value) {
  * Format a Date (or date string) as local `YYYY-MM-DD` without UTC day-shift bugs.
  */
 export function toLocalDateString(input) {
-  if (!input) return ''
-  const date = input instanceof Date ? input : new Date(input)
-  if (Number.isNaN(date.getTime())) return ''
+  const date = parseToDate(input)
+  if (!date) return ''
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
 }
 
@@ -22,9 +22,8 @@ export function toLocalDateString(input) {
  * Format a timestamp into a short readable date string (falls back to '—' on invalid/empty).
  */
 export function formatDate(input, locale) {
-  if (!input) return '—'
-  const date = input instanceof Date ? input : new Date(input)
-  if (Number.isNaN(date.getTime())) return '—'
+  const date = parseToDate(input)
+  if (!date) return '—'
   return date.toLocaleDateString(locale || getAppIntlLocale(), {
     year: 'numeric',
     month: 'short',
@@ -34,13 +33,27 @@ export function formatDate(input, locale) {
 
 /**
  * Format relative elapsed time while guarding against future/clock-skew timestamps.
+ * Supports optional `referenceTime` (ms timestamp or Date) for reactive clocks and deterministic tests.
  */
-export function formatTimeAgo(input) {
-  if (!input) return translate('time.justNow')
-  const date = input instanceof Date ? input : new Date(input)
-  if (Number.isNaN(date.getTime())) return translate('time.justNow')
+export function formatTimeAgo(input, referenceTime = Date.now()) {
+  const date = parseToDate(input)
+  if (!date) return '—'
 
-  const diffSeconds = Math.floor((Date.now() - date.getTime()) / 1000)
+  let refMs = Date.now()
+  if (referenceTime instanceof Date) {
+    refMs = Number.isNaN(referenceTime.getTime()) ? Date.now() : referenceTime.getTime()
+  } else if (
+    referenceTime !== null &&
+    referenceTime !== undefined &&
+    typeof referenceTime !== 'boolean' &&
+    typeof referenceTime !== 'object' &&
+    !(typeof referenceTime === 'string' && referenceTime.trim() === '') &&
+    Number.isFinite(Number(referenceTime))
+  ) {
+    refMs = Number(referenceTime)
+  }
+
+  const diffSeconds = Math.floor((refMs - date.getTime()) / 1000)
   if (diffSeconds < 60) return translate('time.justNow')
 
   const diffMinutes = Math.floor(diffSeconds / 60)

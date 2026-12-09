@@ -3,23 +3,26 @@
 from datetime import datetime
 from typing import List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
-
-from models.document import DocumentStatus
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class DocumentBase(BaseModel):
     original_name: str = Field(..., min_length=1, max_length=255)
 
-
-class DocumentCreate(DocumentBase):
-    pass
+    model_config = ConfigDict(str_strip_whitespace=True)
 
 
 class DocumentUpdate(BaseModel):
     original_name: Optional[str] = Field(default=None, min_length=1, max_length=255)
-    status: Optional[DocumentStatus] = None
     folder_id: Optional[int] = Field(default=None, gt=0)
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    @model_validator(mode="after")
+    def reject_null_required_fields(self) -> "DocumentUpdate":
+        if "original_name" in self.model_fields_set and self.original_name is None:
+            raise ValueError("original_name cannot be null")
+        return self
 
 
 class DocumentInDB(DocumentBase):

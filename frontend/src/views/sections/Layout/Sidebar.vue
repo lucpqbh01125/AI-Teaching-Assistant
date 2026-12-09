@@ -1,11 +1,7 @@
 <template>
   <Teleport v-if="!isDesktop" to="body">
     <Transition name="sidebar-backdrop">
-      <div
-        v-if="mobileMenuOpen"
-        class="sidebar-backdrop"
-        @click="layoutStore.closeMobileMenu()"
-      />
+      <div v-if="mobileMenuOpen" class="sidebar-backdrop" @click="layoutStore.closeMobileMenu()" />
     </Transition>
   </Teleport>
 
@@ -36,10 +32,7 @@
       </ul>
     </nav>
 
-    <SidebarFooter
-      :is-collapsed="isDesktop && isSidebarCollapsed"
-      @action="handleMenuClick"
-    />
+    <SidebarFooter :is-collapsed="isDesktop && isSidebarCollapsed" @action="handleMenuClick" />
   </aside>
 </template>
 
@@ -74,7 +67,7 @@ watch(
     if (!isDesktop.value && mobileMenuOpen.value) {
       layoutStore.closeMobileMenu()
     }
-  }
+  },
 )
 
 function handleToggle() {
@@ -108,7 +101,9 @@ function goHome() {
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  transition: width 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    width 0.22s ease,
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
   z-index: var(--z-sidebar, 250);
   overflow: hidden;
 }
@@ -155,7 +150,7 @@ function goHome() {
   inset: 0;
   background: var(--color-ink-alpha-45);
   backdrop-filter: blur(2px);
-  z-index: 249;
+  z-index: calc(var(--z-sidebar, 250) - 1);
 }
 
 .sidebar-backdrop-enter-active,

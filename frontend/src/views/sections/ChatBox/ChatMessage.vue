@@ -5,7 +5,7 @@
     </div>
     <div class="chat-message__body">
       <div
-        v-if="message.type === 'ai'"
+        v-if="message.type === 'ai' && !message.isError"
         class="chat-message__content chat-message__markdown"
         v-html="renderedHtml"
       />
@@ -25,10 +25,42 @@
   </div>
 </template>
 
+<script>
+import { Marked, Renderer } from 'marked'
+
+function isSafeHttpUrl(rawHref) {
+  if (typeof rawHref !== 'string') return false
+  const trimmed = rawHref.trim()
+  if (!/^https?:\/\//i.test(trimmed)) return false
+  try {
+    const parsed = new URL(trimmed)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+const safeRenderer = new Renderer()
+safeRenderer.link = ({ href, title, text }) => {
+  const safeText = text || ''
+  if (!isSafeHttpUrl(href)) {
+    return safeText
+  }
+  const safeHref = href.replace(/"/g, '&quot;')
+  const titleAttr = title ? ` title="${String(title).replace(/"/g, '&quot;')}"` : ''
+  return `<a href="${safeHref}"${titleAttr} target="_blank" rel="noopener noreferrer">${safeText}</a>`
+}
+
+const safeMarked = new Marked({
+  breaks: true,
+  gfm: true,
+  renderer: safeRenderer,
+})
+</script>
+
 <script setup>
 import { computed } from 'vue'
 import DOMPurify from 'dompurify'
-import { marked } from 'marked'
 import { APP_ICONS, BASE_COLORS } from '@/constants'
 import VIcon from '@/views/components/VIcon/VIcon.vue'
 
@@ -41,11 +73,6 @@ const props = defineProps({
   },
 })
 
-marked.setOptions({
-  breaks: true,
-  gfm: true,
-})
-
 function escapeRawHtml(text) {
   return String(text || '')
     .replace(/&/g, '&amp;')
@@ -53,17 +80,26 @@ function escapeRawHtml(text) {
     .replace(/>/g, '&gt;')
 }
 
+function resolveSanitizer() {
+  if (typeof DOMPurify?.sanitize === 'function') return DOMPurify
+  if (typeof DOMPurify === 'function' && typeof window !== 'undefined') {
+    return DOMPurify(window)
+  }
+  return null
+}
+
 const renderedHtml = computed(() => {
-  if (props.message.type !== 'ai') return ''
+  if (props.message.type !== 'ai' || props.message.isError) return ''
   const safeInput = escapeRawHtml(props.message.content || '')
-  const rawHtml = marked.parse(safeInput)
-  const sanitizer =
-    typeof DOMPurify?.sanitize === 'function'
-      ? DOMPurify
-      : typeof DOMPurify === 'function' && typeof window !== 'undefined'
-        ? DOMPurify(window)
-        : null
-  return sanitizer && sanitizer.isSupported ? sanitizer.sanitize(rawHtml) : rawHtml
+  const sanitizer = resolveSanitizer()
+  if (!sanitizer || !sanitizer.isSupported) {
+    return safeInput.replace(/\n/g, '<br>')
+  }
+  const rawHtml = safeMarked.parse(safeInput)
+  return sanitizer.sanitize(rawHtml, {
+    ALLOWED_URI_REGEXP: /^https?:\/\//i,
+    ADD_ATTR: ['target', 'rel'],
+  })
 })
 </script>
 
@@ -98,6 +134,7 @@ const renderedHtml = computed(() => {
   flex-direction: column;
   gap: 0.375rem;
   max-width: 18.5rem;
+  min-width: 0;
 }
 
 .chat-message__content {
@@ -105,7 +142,7 @@ const renderedHtml = computed(() => {
   border-radius: var(--radius-lg);
   font-size: 0.875rem;
   line-height: 1.55;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .chat-message--ai .chat-message__content {

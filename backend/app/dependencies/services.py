@@ -3,6 +3,7 @@
 from fastapi import Depends
 from sqlalchemy.orm import Session
 
+from database.session import SessionLocal
 from dependencies.deps import get_db
 from repositories import (
     DocumentRepository,
@@ -11,6 +12,7 @@ from repositories import (
     MessageRepository,
     NotificationRepository,
     StatsRepository,
+    SupportTicketRepository,
     TemplateRepository,
     UserRepository,
 )
@@ -21,6 +23,7 @@ from repositories.interfaces import (
     MessageRepositoryInterface,
     NotificationRepositoryInterface,
     StatsRepositoryInterface,
+    SupportTicketRepositoryInterface,
     TemplateRepositoryInterface,
     UserRepositoryInterface,
 )
@@ -36,6 +39,7 @@ from services import (
     NotificationService,
     ReminderService,
     StatsService,
+    SupportService,
     TemplateService,
     TrashService,
     UserService,
@@ -52,6 +56,7 @@ from services.interfaces import (
     NotificationServiceInterface,
     ReminderServiceInterface,
     StatsServiceInterface,
+    SupportServiceInterface,
     TemplateServiceInterface,
     TrashServiceInterface,
     UserServiceInterface,
@@ -99,6 +104,12 @@ def get_message_repository(db: Session = Depends(get_db)) -> MessageRepositoryIn
 
 def get_stats_repository(db: Session = Depends(get_db)) -> StatsRepositoryInterface:
     return StatsRepository(db)
+
+
+def get_support_ticket_repository(
+    db: Session = Depends(get_db),
+) -> SupportTicketRepositoryInterface:
+    return SupportTicketRepository(db)
 
 
 # ---------------------------------------------------------------------------
@@ -150,8 +161,17 @@ def get_notification_service(
         get_notification_repository
     ),
     event_repo: EventRepositoryInterface = Depends(get_event_repository),
+    user_repo: UserRepositoryInterface = Depends(get_user_repository),
 ) -> NotificationServiceInterface:
-    return NotificationService(notification_repo, event_repo)
+    return NotificationService(notification_repo, event_repo, user_repo)
+
+
+def get_support_service(
+    support_repo: SupportTicketRepositoryInterface = Depends(
+        get_support_ticket_repository
+    ),
+) -> SupportServiceInterface:
+    return SupportService(support_repo)
 
 
 def get_template_service(
@@ -198,4 +218,19 @@ def get_chatbot_service(
     document_repo: DocumentRepositoryInterface = Depends(get_document_repository),
     event_repo: EventRepositoryInterface = Depends(get_event_repository),
 ) -> ChatbotServiceInterface:
-    return ChatbotService(message_repo, document_repo, event_repo)
+    return ChatbotService(
+        message_repo,
+        document_repo,
+        event_repo,
+        session_factory=SessionLocal,
+    )
+
+
+def get_chatbot_service_detached() -> ChatbotServiceInterface:
+    """Provide ChatbotService backed exclusively by short-lived sessions (zero request-scoped DB hold)."""
+    return ChatbotService(
+        message_repo=None,
+        document_repo=None,
+        event_repo=None,
+        session_factory=SessionLocal,
+    )

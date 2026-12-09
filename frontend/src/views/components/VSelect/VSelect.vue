@@ -79,11 +79,9 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { APP_ICONS } from '@/constants'
 import VIcon from '@/views/components/VIcon/VIcon.vue'
-
-let selectCounter = 0
 
 const props = defineProps({
   modelValue: { type: [String, Number, Boolean], default: '' },
@@ -106,7 +104,7 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'change'])
 
-const generatedId = `v-select-${++selectCounter}`
+const generatedId = `v-select-${useId()}`
 const selectId = computed(() => props.id || generatedId)
 const isOpen = ref(false)
 const activeIndex = ref(-1)
@@ -121,13 +119,13 @@ const normalizedOptions = computed(() =>
       }
     }
     return { label: String(item), value: item, disabled: false }
-  })
+  }),
 )
 
 const isSelected = (value) => String(value) === String(props.modelValue)
 
 const selectedOption = computed(
-  () => normalizedOptions.value.find((opt) => isSelected(opt.value)) || null
+  () => normalizedOptions.value.find((opt) => isSelected(opt.value)) || null,
 )
 
 watch(isOpen, (open) => {

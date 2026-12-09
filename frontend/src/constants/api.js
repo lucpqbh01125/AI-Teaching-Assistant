@@ -1,4 +1,5 @@
 export const HTTP_TIMEOUT_MS = 20000
+export const CHATBOT_HTTP_TIMEOUT_MS = 45000
 
 export const PAGINATION = Object.freeze({
   DEFAULT_SKIP: 0,
@@ -28,19 +29,19 @@ export const API_ENDPOINTS = Object.freeze({
     BASE: '/api/documents/',
     UPLOAD: '/api/documents/upload',
     TRASH: '/api/documents/trash',
-    BY_ID: (id) => `/api/documents/${id}`,
-    DOWNLOAD: (id) => `/api/documents/${id}/download`,
-    PROCESS: (id) => `/api/documents/${id}/process`,
-    MOVE: (id) => `/api/documents/${id}/move`,
-    RESTORE: (id) => `/api/documents/${id}/restore`,
+    BY_ID: (id) => `/api/documents/${encodeURIComponent(id)}`,
+    DOWNLOAD: (id) => `/api/documents/${encodeURIComponent(id)}/download`,
+    PROCESS: (id) => `/api/documents/${encodeURIComponent(id)}/process`,
+    MOVE: (id) => `/api/documents/${encodeURIComponent(id)}/move`,
+    RESTORE: (id) => `/api/documents/${encodeURIComponent(id)}/restore`,
   },
   FOLDERS: {
     BASE: '/api/documents/folders/',
     TREE: '/api/documents/folders/tree',
     TRASH: '/api/documents/folders/trash',
-    BY_ID: (id) => `/api/documents/folders/${id}`,
-    MOVE: (id) => `/api/documents/folders/${id}/move`,
-    RESTORE: (id) => `/api/documents/folders/${id}/restore`,
+    BY_ID: (id) => `/api/documents/folders/${encodeURIComponent(id)}`,
+    MOVE: (id) => `/api/documents/folders/${encodeURIComponent(id)}/move`,
+    RESTORE: (id) => `/api/documents/folders/${encodeURIComponent(id)}/restore`,
     CONTENTS: '/api/folders/contents',
   },
   TRASH: {
@@ -49,19 +50,19 @@ export const API_ENDPOINTS = Object.freeze({
   },
   EVENTS: {
     BASE: '/api/calendar/events',
-    BY_ID: (id) => `/api/calendar/events/${id}`,
+    BY_ID: (id) => `/api/calendar/events/${encodeURIComponent(id)}`,
     CHECK_OVERLAP: '/api/calendar/events/check-overlap',
   },
   TEMPLATES: {
     BASE: '/api/templates/',
-    BY_ID: (id) => `/api/templates/${id}`,
-    PREVIEW: (id) => `/api/templates/${id}/preview`,
+    BY_ID: (id) => `/api/templates/${encodeURIComponent(id)}`,
+    PREVIEW: (id) => `/api/templates/${encodeURIComponent(id)}/preview`,
   },
   NOTIFICATIONS: {
     BASE: '/api/notifications/',
     STATS: '/api/notifications/stats',
     MARK_ALL_READ: '/api/notifications/mark-all-read',
-    BY_ID: (id) => `/api/notifications/${id}`,
+    BY_ID: (id) => `/api/notifications/${encodeURIComponent(id)}`,
   },
   STATS: {
     OVERVIEW: '/api/stats/',

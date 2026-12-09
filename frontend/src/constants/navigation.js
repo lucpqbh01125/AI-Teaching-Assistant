@@ -3,9 +3,19 @@ import { ROUTES } from './routes'
 
 export const SIDEBAR_ITEMS_TOP = Object.freeze([
   { id: 'home', labelKey: 'nav.home', icon: APP_ICONS.HOME, route: ROUTES.DASHBOARD },
-  { id: 'documents', labelKey: 'nav.documents', icon: APP_ICONS.DOCUMENTS, route: ROUTES.DOCUMENTS },
+  {
+    id: 'documents',
+    labelKey: 'nav.documents',
+    icon: APP_ICONS.DOCUMENTS,
+    route: ROUTES.DOCUMENTS,
+  },
   { id: 'calendar', labelKey: 'nav.calendar', icon: APP_ICONS.CALENDAR, route: ROUTES.CALENDAR },
-  { id: 'templates', labelKey: 'nav.templates', icon: APP_ICONS.TEMPLATES, route: ROUTES.TEMPLATES },
+  {
+    id: 'templates',
+    labelKey: 'nav.templates',
+    icon: APP_ICONS.TEMPLATES,
+    route: ROUTES.TEMPLATES,
+  },
   { id: 'chart', labelKey: 'nav.chart', icon: APP_ICONS.CHART, route: ROUTES.CHART },
 ])
 

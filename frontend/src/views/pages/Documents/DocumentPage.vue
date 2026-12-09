@@ -208,6 +208,8 @@
       <DocumentTable
         :items="sortedAndFilteredItems"
         :loading="loading"
+        :error="fetchError"
+        :busy-keys="processingItemKeys"
         :view-mode="viewMode"
         :has-search="Boolean(searchQuery.trim()) || selectedType !== 'all'"
         :format-size="formatSize"
@@ -221,6 +223,7 @@
         @delete-folder="deleteFolder"
         @upload-new="triggerFileInput()"
         @clear-filters="clearDocumentFilters"
+        @retry="refreshCurrentFolder"
       />
     </div>
 
@@ -270,7 +273,10 @@ const {
   searchQuery,
   sortBy,
   processing,
+  processingItemKeys,
   loading,
+  fetchError,
+  refreshCurrentFolder,
   totalStorageFormatted,
   fileInput,
   folderFileInput,
@@ -285,6 +291,7 @@ const {
   handleView,
   handleDelete,
   handleProcess,
+  resetNewFolderForm,
   createFolder,
   deleteFolder,
   triggerFolderFileUpload,
@@ -294,11 +301,11 @@ const {
   filterByType,
   formatSize,
   formatDate,
-} = useDocuments()
+} = useDocuments({ autoFetch: false })
 
 const currentFolderName = computed(() => {
   if (!selectedFolderId.value) return ''
-  const folder = foldersList.value.find((f) => f.id === selectedFolderId.value)
+  const folder = foldersList.value.find((f) => String(f.id) === String(selectedFolderId.value))
   return folder ? folder.name : t('common.unknownFolder')
 })
 
@@ -312,15 +319,25 @@ const navigateToFolder = (folderId) => {
   }
 }
 
+let hasInitialRouteSync = false
 watch(
   () => route.query.folder,
   (queryFolder) => {
-    const parsedId = queryFolder ? Number(queryFolder) || queryFolder : null
-    if (String(selectedFolderId.value ?? '') !== String(parsedId ?? '')) {
+    const rawNumber = Number(queryFolder)
+    const parsedId =
+      queryFolder !== undefined &&
+      queryFolder !== null &&
+      String(queryFolder).trim() !== '' &&
+      Number.isInteger(rawNumber) &&
+      rawNumber > 0
+        ? rawNumber
+        : null
+    if (!hasInitialRouteSync || String(selectedFolderId.value ?? '') !== String(parsedId ?? '')) {
+      hasInitialRouteSync = true
       goToFolder(parsedId)
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const folderBreadcrumbs = computed(() => {
@@ -352,7 +369,7 @@ watch(
       clearDynamicBreadcrumbs()
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 onBeforeUnmount(clearDynamicBreadcrumbs)
@@ -364,6 +381,7 @@ const activeFilterLabel = computed(() => {
 })
 
 const openCreateFolder = () => {
+  resetNewFolderForm()
   createFolderDialog.value = true
 }
 

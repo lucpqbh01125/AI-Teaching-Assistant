@@ -1,9 +1,10 @@
-"""Centralized timezone-aware UTC datetime utilities."""
+"""Centralized timezone-aware UTC datetime utilities and SQLAlchemy UTCDateTime column type."""
 
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import Optional, Tuple
 
-from core.constants import DEFAULT_TIMEZONE_OFFSET_HOURS
+from sqlalchemy import DateTime
+from sqlalchemy.types import TypeDecorator
 
 
 def utc_now() -> datetime:
@@ -26,6 +27,31 @@ def is_future(dt: Optional[datetime], reference: Optional[datetime] = None) -> b
     return to_utc(dt) > ref
 
 
-def local_now(offset_hours: int = DEFAULT_TIMEZONE_OFFSET_HOURS) -> datetime:
-    """Return current datetime in the configured fixed-offset timezone."""
-    return datetime.now(timezone(timedelta(hours=offset_hours)))
+def utc_day_bounds(reference: Optional[datetime] = None) -> Tuple[datetime, datetime]:
+    """
+    Return half-open UTC day bounds [day_start, next_day_start).
+    Avoids microsecond=999999 rounding up to next day on MySQL DATETIME(0) columns.
+    """
+    ref = to_utc(reference) if reference is not None else utc_now()
+    day_start = ref.replace(hour=0, minute=0, second=0, microsecond=0)
+    return day_start, day_start + timedelta(days=1)
+
+
+class UTCDateTime(TypeDecorator):
+    """
+    SQLAlchemy DateTime wrapper that always persists UTC and re-attaches `timezone.utc` on read.
+    Prevents ±7h timezone shifts on MySQL and SQLite where DateTime(timezone=True) returns naive values.
+    """
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_bind_param(self, value: Optional[datetime], dialect):
+        if value is None:
+            return None
+        return to_utc(value)
+
+    def process_result_value(self, value: Optional[datetime], dialect):
+        if value is None:
+            return None
+        return to_utc(value)

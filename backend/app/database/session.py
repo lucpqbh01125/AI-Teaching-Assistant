@@ -1,6 +1,6 @@
 """SQLAlchemy engine, session factory, and declarative base (MySQL + SQLite test support)."""
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import declarative_base, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -9,12 +9,22 @@ from core.config import settings
 DATABASE_URL = settings.database_url
 
 
+def _enable_sqlite_foreign_keys(dbapi_connection, _connection_record) -> None:
+    cursor = dbapi_connection.cursor()
+    try:
+        cursor.execute("PRAGMA foreign_keys=ON")
+    finally:
+        cursor.close()
+
+
 def build_engine(url: str = DATABASE_URL):
     if url.startswith("sqlite"):
         kwargs = {"connect_args": {"check_same_thread": False}}
         if ":memory:" in url:
             kwargs["poolclass"] = StaticPool
-        return create_engine(url, **kwargs)
+        sqlite_engine = create_engine(url, **kwargs)
+        event.listen(sqlite_engine, "connect", _enable_sqlite_foreign_keys)
+        return sqlite_engine
 
     return create_engine(
         url,

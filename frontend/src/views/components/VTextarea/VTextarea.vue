@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div
     class="ui-field"
     :class="{
@@ -32,16 +32,14 @@
       <p v-if="error" class="ui-field__error">{{ error }}</p>
       <p v-else-if="hint" class="ui-field__hint">{{ hint }}</p>
       <span v-if="showCount && maxlength" class="ui-field__count">
-        {{ String(modelValue || '').length }} / {{ maxlength }}
+        {{ Array.from(String(modelValue ?? '')).length }} / {{ maxlength }}
       </span>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
-
-let textareaCounter = 0
+import { computed, nextTick, ref, useId, watch } from 'vue'
 
 const props = defineProps({
   modelValue: {
@@ -100,14 +98,14 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'focus', 'blur', 'keydown'])
 
-const generatedId = `v-textarea-${++textareaCounter}`
+const generatedId = `v-textarea-${useId()}`
 const textareaId = computed(() => props.id || generatedId)
 const textareaRef = ref(null)
 
 const adjustHeight = () => {
   if (!props.autoResize || !textareaRef.value) return
   textareaRef.value.style.height = 'auto'
-  textareaRef.value.style.height = `${textareaRef.value.scrollHeight / 14}rem`
+  textareaRef.value.style.height = `${textareaRef.value.scrollHeight}px`
 }
 
 const onInput = (event) => {
@@ -123,7 +121,7 @@ watch(
     if (props.autoResize) {
       nextTick(adjustHeight)
     }
-  }
+  },
 )
 
 defineExpose({

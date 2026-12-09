@@ -5,6 +5,7 @@
         v-if="!isDesktop"
         type="button"
         class="app-header__menu-btn"
+        :title="t('nav.openMenu')"
         :aria-label="t('nav.openMenu')"
         @click="layoutStore.toggleMobileMenu()"
       >
@@ -26,8 +27,16 @@
       <button
         type="button"
         class="app-header__theme-btn"
-        :title="themeStore.isDark ? t('common.lightMode', 'Light mode') : t('common.darkMode', 'Dark mode')"
-        :aria-label="themeStore.isDark ? t('common.lightMode', 'Light mode') : t('common.darkMode', 'Dark mode')"
+        :title="
+          themeStore.isDark
+            ? t('common.lightMode', 'Light mode')
+            : t('common.darkMode', 'Dark mode')
+        "
+        :aria-label="
+          themeStore.isDark
+            ? t('common.lightMode', 'Light mode')
+            : t('common.darkMode', 'Dark mode')
+        "
         @click="themeStore.toggleTheme()"
       >
         <VIcon :icon="themeStore.isDark ? APP_ICONS.SUN : APP_ICONS.MOON" size="1.1rem" />
@@ -40,6 +49,7 @@
         <button
           type="button"
           class="app-header__user-trigger"
+          :aria-label="t('nav.accountMenu')"
           :aria-expanded="showUserMenu"
           @click.stop="toggleUserMenu"
         >
@@ -111,11 +121,19 @@ const headerTitle = computed(() => {
 const userEmail = computed(() => authStore.user?.email || '')
 
 const userInitials = computed(() => {
-  const parts = String(username.value || 'U').trim().split(/\s+/)
+  const parts = String(username.value || 'U')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
   if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+    const firstChar = Array.from(parts[0])[0] || ''
+    const lastChar = Array.from(parts[parts.length - 1])[0] || ''
+    return `${firstChar}${lastChar}`.toUpperCase()
   }
-  return parts[0].slice(0, 2).toUpperCase()
+  return Array.from(parts[0] || 'U')
+    .slice(0, 2)
+    .join('')
+    .toUpperCase()
 })
 
 function toggleUserMenu() {

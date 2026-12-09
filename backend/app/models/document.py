@@ -3,7 +3,8 @@
 import enum
 
 from sqlalchemy import Column, ForeignKey, Index, Integer, String, Text
-from sqlalchemy.orm import relationship
+from sqlalchemy.dialects.mysql import LONGTEXT
+from sqlalchemy.orm import deferred, relationship
 
 from database.session import Base
 from models.mixins import SoftDeleteMixin, TimestampMixin
@@ -32,7 +33,8 @@ class Document(TimestampMixin, SoftDeleteMixin, Base):
     owner_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     status = Column(String(20), default=DocumentStatus.UPLOADED.value, nullable=False)
     folder_id = Column(Integer, ForeignKey("folders.id"), nullable=True, index=True)
-    extracted_text = Column(Text, nullable=True)
+    extracted_text = deferred(Column(Text().with_variant(LONGTEXT(), "mysql"), nullable=True))
+    extracted_char_count = Column(Integer, default=0, nullable=False)
     processing_error = Column(String(512), nullable=True)
 
     owner = relationship("User", back_populates="documents")

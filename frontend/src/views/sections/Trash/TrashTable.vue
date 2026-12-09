@@ -1,7 +1,19 @@
 <template>
   <section class="trash-container">
+    <VLoadingState v-if="loading && documents.length === 0" :message="t('common.loading')" />
+
     <VNoData
-      v-if="documents.length === 0"
+      v-else-if="errorMessage"
+      variant="trash"
+      :title="t('errors.unexpected')"
+      :description="errorMessage"
+      :action-label="t('common.retry')"
+      :action-icon="APP_ICONS.REFRESH"
+      @action="$emit('retry')"
+    />
+
+    <VNoData
+      v-else-if="documents.length === 0"
       :variant="hasSearch ? 'search' : 'trash'"
       :action-label="hasSearch ? t('common.clear') : ''"
       :action-icon="APP_ICONS.CLOSE"
@@ -54,7 +66,7 @@
                 </span>
               </div>
             </td>
-            <td class="meta-cell">{{ doc.type === 'folder' ? 'â€”' : formatSize(doc.file_size) }}</td>
+            <td class="meta-cell">{{ doc.type === 'folder' ? '—' : formatSize(doc.file_size) }}</td>
             <td>
               <div class="retention-cell">
                 <span class="retention-text" :class="getRetentionClass(doc.deleted_at)">
@@ -71,19 +83,25 @@
             </td>
             <td class="meta-cell">{{ getAutoDeleteInfo(doc.deleted_at, 'date') }}</td>
             <td class="action-icons">
-              <button type="button" class="table-action-btn" @click="$emit('restore', doc)">
-                <VIcon
-                  :icon="APP_ICONS.RESTORE"
-                  size="1.2857rem"
-                  :color="BASE_COLORS.primary"
-                />
+              <button
+                type="button"
+                class="table-action-btn"
+                :disabled="processing || mutatingKeys.has(getTrashItemKey(doc))"
+                :title="t('trash.restore')"
+                :aria-label="t('trash.restore')"
+                @click="$emit('restore', doc)"
+              >
+                <VIcon :icon="APP_ICONS.RESTORE" size="1.2857rem" :color="BASE_COLORS.primary" />
               </button>
-              <button type="button" class="table-action-btn" @click="$emit('delete', doc)">
-                <VIcon
-                  :icon="APP_ICONS.DELETE"
-                  size="1.2857rem"
-                  :color="BASE_COLORS.danger"
-                />
+              <button
+                type="button"
+                class="table-action-btn"
+                :disabled="processing || mutatingKeys.has(getTrashItemKey(doc))"
+                :title="t('common.delete')"
+                :aria-label="t('common.delete')"
+                @click="$emit('delete', doc)"
+              >
+                <VIcon :icon="APP_ICONS.DELETE" size="1.2857rem" :color="BASE_COLORS.danger" />
               </button>
             </td>
           </tr>
@@ -125,8 +143,10 @@
               {{ doc.type === 'folder' ? doc.name : doc.original_name }}
             </div>
             <div class="mobile-trash-card__meta">
-              <span>{{ doc.type === 'folder' ? t('documents.filterFolder') : formatSize(doc.file_size) }}</span>
-              <span>â€¢</span>
+              <span>{{
+                doc.type === 'folder' ? t('documents.filterFolder') : formatSize(doc.file_size)
+              }}</span>
+              <span>•</span>
               <span>{{ getAutoDeleteInfo(doc.deleted_at, 'date') }}</span>
             </div>
           </div>
@@ -151,14 +171,16 @@
           <button
             type="button"
             class="mobile-action-btn mobile-action-btn--restore"
+            :disabled="processing || mutatingKeys.has(getTrashItemKey(doc))"
             @click="$emit('restore', doc)"
           >
             <VIcon :icon="APP_ICONS.RESTORE" size="1.1429rem" />
-            <span>{{ t('trash.restoreSelected') }}</span>
+            <span>{{ t('trash.restore') }}</span>
           </button>
           <button
             type="button"
             class="mobile-action-btn mobile-action-btn--delete"
+            :disabled="processing || mutatingKeys.has(getTrashItemKey(doc))"
             @click="$emit('delete', doc)"
           >
             <VIcon :icon="APP_ICONS.DELETE" size="1.1429rem" />
@@ -174,28 +196,41 @@
 import { useI18n } from 'vue-i18n'
 import { useResponsive } from '@/composables'
 import { APP_ICONS, BASE_COLORS, TRASH_RETENTION_DAYS } from '@/constants'
+import { parseToDate } from '@/utils/timezone'
 import VIcon from '@/views/components/VIcon/VIcon.vue'
+import VLoadingState from '@/views/components/VLoadingState/VLoadingState.vue'
 import VNoData from '@/views/components/VNoData/VNoData.vue'
 
 defineProps({
   documents: { type: Array, default: () => [] },
   selectedKeys: { type: Array, default: () => [] },
   selectAll: { type: Boolean, default: false },
+  loading: { type: Boolean, default: false },
+  processing: { type: Boolean, default: false },
+  mutatingKeys: { type: Set, default: () => new Set() },
+  errorMessage: { type: String, default: '' },
   hasSearch: { type: Boolean, default: false },
   getTrashItemKey: { type: Function, required: true },
   formatSize: { type: Function, required: true },
   getAutoDeleteInfo: { type: Function, required: true },
 })
 
-defineEmits(['update:selectedKeys', 'update:selectAll', 'restore', 'delete', 'clear-search'])
+defineEmits([
+  'update:selectedKeys',
+  'update:selectAll',
+  'restore',
+  'delete',
+  'clear-search',
+  'retry',
+])
 
 const { t } = useI18n()
 const { isMobile } = useResponsive()
 
 const getDaysRemaining = (deletedAt) => {
   if (!deletedAt) return TRASH_RETENTION_DAYS
-  const deletedDate = new Date(deletedAt)
-  if (Number.isNaN(deletedDate.getTime())) return TRASH_RETENTION_DAYS
+  const deletedDate = parseToDate(deletedAt)
+  if (!deletedDate) return TRASH_RETENTION_DAYS
   const autoDeleteMs = deletedDate.getTime() + TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000
   return Math.max(0, Math.ceil((autoDeleteMs - Date.now()) / (1000 * 60 * 60 * 24)))
 }
@@ -368,9 +403,15 @@ const getRetentionClass = (deletedAt) => {
   transition: all 0.15s ease;
 }
 
-.table-action-btn:hover {
+.table-action-btn:hover:not(:disabled) {
   background-color: var(--color-slate-100);
   border-color: var(--color-slate-200);
+}
+
+.table-action-btn:disabled,
+.mobile-action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 /* Mobile Card Layout (iPhone 5 320px -> 18 Pro Max 440px -> Tablet) */

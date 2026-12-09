@@ -7,9 +7,16 @@ import { NotificationApi } from '@/api'
 import { CHART_COLORS } from '@/constants'
 import { getAppIntlLocale, translate } from '@/plugins/i18n'
 import { toLocalDateString } from '@/utils/date'
-import { logger } from '@/utils/logger'
+import { createInvalidResponseError, parseStrictNonNegativeNumber } from '@/utils/list'
+import { parseToDate } from '@/utils/timezone'
 
 const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+
+function countCalendarDaysInclusive(startDate, endDate) {
+  const startUtc = Date.UTC(startDate.getFullYear(), startDate.getMonth(), startDate.getDate())
+  const endUtc = Date.UTC(endDate.getFullYear(), endDate.getMonth(), endDate.getDate())
+  return Math.max(1, Math.round((endUtc - startUtc) / (1000 * 60 * 60 * 24)) + 1)
+}
 
 function iteratePeriodDays(startDate, totalDays) {
   const days = []
@@ -26,28 +33,25 @@ export function generateEventsChartData(
   eventsTimeType,
   availablePeriods,
   selectedPeriod,
-  visibleDatasets
+  visibleDatasets,
 ) {
   const safeEvents = Array.isArray(eventsData) ? eventsData : []
   const now = new Date()
   const { startDate, endDate } = getEventsSelectedPeriodDates(
     availablePeriods,
     selectedPeriod,
-    eventsTimeType
+    eventsTimeType,
   )
 
-  const totalDays =
-    eventsTimeType === 'week'
-      ? 7
-      : Math.floor((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)) + 1
+  const totalDays = eventsTimeType === 'week' ? 7 : countCalendarDaysInclusive(startDate, endDate)
 
   const buckets = new Map()
   for (const event of safeEvents) {
     const dayKey = toLocalDateString(event.start_time)
     if (!dayKey) continue
     if (!buckets.has(dayKey)) buckets.set(dayKey, { occurred: 0, upcoming: 0 })
-    const eventDate = new Date(event.start_time)
-    if (eventDate < now) {
+    const eventDate = parseToDate(event.start_time)
+    if (eventDate && eventDate < now) {
       buckets.get(dayKey).occurred += 1
     } else {
       buckets.get(dayKey).upcoming += 1
@@ -110,36 +114,34 @@ function buildResponseDataset(counts) {
 }
 
 export async function generateResponseChartData({ signal } = {}) {
-  try {
-    const stats = await NotificationApi.getStats({ signal, silentError: true })
-    return buildResponseDataset([
-      Number(stats?.responded_count ?? 0),
-      Number(stats?.pending_respond_count ?? 0),
-      Number(stats?.event_read_count ?? 0),
-    ])
-  } catch (error) {
-    logger.error('chartData', 'Failed to fetch notification response counts', error)
-    return buildResponseDataset([0, 0, 0])
+  const stats = await NotificationApi.getStats({ signal, silentError: true })
+  if (!stats || typeof stats !== 'object' || Array.isArray(stats)) {
+    throw createInvalidResponseError('Invalid notification stats response')
   }
+  const responded = parseStrictNonNegativeNumber(stats.responded_count ?? 0)
+  const pending = parseStrictNonNegativeNumber(stats.pending_respond_count ?? 0)
+  const read = parseStrictNonNegativeNumber(stats.event_read_count ?? 0)
+  if (responded === null || pending === null || read === null) {
+    throw createInvalidResponseError('Invalid numeric count in notification stats')
+  }
+  return buildResponseDataset([responded, pending, read])
 }
 
 export function generateDocumentsChartData(
   documentsData,
   documentsTimeType,
   availablePeriods,
-  selectedPeriod
+  selectedPeriod,
 ) {
   const safeDocs = Array.isArray(documentsData) ? documentsData : []
   const { startDate, endDate } = getSelectedPeriodDates(
     availablePeriods,
     selectedPeriod,
-    documentsTimeType
+    documentsTimeType,
   )
 
   const totalDays =
-    documentsTimeType === 'week'
-      ? 7
-      : Math.floor((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)) + 1
+    documentsTimeType === 'week' ? 7 : countCalendarDaysInclusive(startDate, endDate)
 
   const docsByDay = new Map()
   for (const doc of safeDocs) {
@@ -208,12 +210,7 @@ export function generateDocumentsChartData(
   }
 }
 
-export function calculateDocumentStats(
-  documentsData,
-  availablePeriods,
-  selectedPeriod,
-  timeType
-) {
+export function calculateDocumentStats(documentsData, availablePeriods, selectedPeriod, timeType) {
   const safeDocs = Array.isArray(documentsData) ? documentsData : []
   if (safeDocs.length === 0) {
     return {
@@ -227,8 +224,8 @@ export function calculateDocumentStats(
 
   const { startDate, endDate } = getSelectedPeriodDates(availablePeriods, selectedPeriod, timeType)
   const filteredDocs = safeDocs.filter((doc) => {
-    const docDate = new Date(doc.created_at)
-    return !Number.isNaN(docDate.getTime()) && docDate >= startDate && docDate <= endDate
+    const docDate = parseToDate(doc.created_at)
+    return Boolean(docDate) && docDate >= startDate && docDate <= endDate
   })
 
   if (filteredDocs.length === 0) {
@@ -245,8 +242,7 @@ export function calculateDocumentStats(
   const totalCount = filteredDocs.length
   const activeCount = counts.uploaded + counts.ready
   const uploadPercentage = Math.round((counts.uploaded / totalCount) * 100)
-  const readyPercentage =
-    activeCount > 0 ? Math.round((counts.ready / activeCount) * 100) : 0
+  const readyPercentage = activeCount > 0 ? Math.round((counts.ready / activeCount) * 100) : 0
   const deletePercentage = Math.round((counts.deleted / totalCount) * 100)
   const averagePercentage = readyPercentage
 

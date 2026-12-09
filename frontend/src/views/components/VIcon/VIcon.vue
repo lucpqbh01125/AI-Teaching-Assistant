@@ -1,7 +1,6 @@
 <template>
   <component
     :is="lucideComponent"
-    v-if="lucideComponent"
     class="ui-icon ui-icon--svg"
     :class="{ 'ui-icon--spin': spin }"
     :style="iconStyle"
@@ -9,19 +8,6 @@
     :aria-label="title || undefined"
     :aria-hidden="!title"
   />
-  <span
-    v-else
-    class="ui-icon material-symbols-outlined"
-    :class="{
-      'ui-icon--spin': spin,
-      'material-symbols-outlined--filled': filled,
-    }"
-    :style="iconStyle"
-    :title="title || undefined"
-    aria-hidden="true"
-  >
-    {{ icon }}
-  </span>
 </template>
 
 <script setup>
@@ -77,6 +63,7 @@ import {
   Pencil,
   Phone,
   Plus,
+  RefreshCw,
   Rocket,
   Search,
   Send,
@@ -154,6 +141,7 @@ const LUCIDE_ICON_MAP = Object.freeze({
   report: Flag,
   error_outline: AlertCircle,
   progress_activity: Loader2,
+  refresh: RefreshCw,
   grid_view: LayoutGrid,
   view_list: List,
   cloud_upload: CloudUpload,
@@ -178,7 +166,13 @@ const props = defineProps({
   title: { type: String, default: '' },
 })
 
-const lucideComponent = computed(() => LUCIDE_ICON_MAP[props.icon] || null)
+const lucideComponent = computed(() => {
+  const resolved = LUCIDE_ICON_MAP[props.icon]
+  if (!resolved && import.meta.env.DEV) {
+    console.warn(`[VIcon] Unmapped icon key: "${props.icon}"`)
+  }
+  return resolved || HelpCircle
+})
 
 const iconStyle = computed(() => ({
   fontSize: props.size,

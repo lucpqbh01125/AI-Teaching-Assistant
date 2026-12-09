@@ -62,26 +62,31 @@
         v-model:selected-keys="selectedKeys"
         v-model:select-all="selectAll"
         :documents="filteredDocuments"
+        :loading="loading"
+        :processing="processing"
+        :mutating-keys="mutatingKeys"
+        :error-message="trashErrorMessage"
         :has-search="Boolean(search.trim())"
         :get-trash-item-key="getTrashItemKey"
         :format-size="formatSize"
         :get-auto-delete-info="getAutoDeleteInfo"
-        @restore="handleRestore"
+        @restore="handleSingleRestore"
         @delete="confirmHardDelete"
         @clear-search="search = ''"
+        @retry="fetchDocuments"
       />
     </div>
   </main>
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { APP_ICONS, TRASH_ITEM_TYPE, TRASH_RETENTION_DAYS } from '@/constants'
 import { useTrash } from '@/modules/Trash'
 import ConfirmService from '@/services/confirm.service'
 import ToastService from '@/services/toast.service'
-import { extractApiErrorMessage } from '@/utils/error'
+import { extractApiErrorMessage, isCanceledError } from '@/utils/error'
 import VButton from '@/views/components/VButton/VButton.vue'
 import VStatCard from '@/views/components/VStatCard/VStatCard.vue'
 import TrashHeader from '@/views/sections/Trash/TrashHeader.vue'
@@ -89,11 +94,20 @@ import TrashTable from '@/views/sections/Trash/TrashTable.vue'
 
 const { t } = useI18n()
 const selectedKeys = ref([])
+let isUnmounted = false
+
+onBeforeUnmount(() => {
+  isUnmounted = true
+})
 
 const {
   documents,
   search,
+  loading,
+  error: trashError,
   processing,
+  mutatingKeys,
+  fetchDocuments,
   formatSize,
   filteredDocuments,
   getAutoDeleteInfo,
@@ -104,12 +118,16 @@ const {
   handleHardDeleteBulk,
 } = useTrash()
 
+const trashErrorMessage = computed(() =>
+  trashError.value ? extractApiErrorMessage(trashError.value, t('errors.unexpected')) : '',
+)
+
 const deletedFilesCount = computed(
-  () => documents.value.filter((item) => item.type !== TRASH_ITEM_TYPE.FOLDER).length
+  () => documents.value.filter((item) => item.type !== TRASH_ITEM_TYPE.FOLDER).length,
 )
 
 const deletedFoldersCount = computed(
-  () => documents.value.filter((item) => item.type === TRASH_ITEM_TYPE.FOLDER).length
+  () => documents.value.filter((item) => item.type === TRASH_ITEM_TYPE.FOLDER).length,
 )
 
 const selectAll = computed({
@@ -132,6 +150,13 @@ const getSelectedItems = () => {
   return filteredDocuments.value.filter((item) => selectedSet.has(getTrashItemKey(item)))
 }
 
+const handleSingleRestore = async (item) => {
+  const restored = await handleRestore(item)
+  if (restored && !isUnmounted) {
+    selectedKeys.value = selectedKeys.value.filter((k) => k !== getTrashItemKey(item))
+  }
+}
+
 const confirmHardDelete = async (item) => {
   const name = item.displayName || (item.isFolder ? item.name : item.original_name)
   const confirmed = await ConfirmService.danger({
@@ -140,9 +165,11 @@ const confirmHardDelete = async (item) => {
     confirmText: t('common.delete'),
     cancelText: t('common.cancel'),
   })
-  if (!confirmed) return
-  await handleHardDelete(item)
-  selectedKeys.value = selectedKeys.value.filter((k) => k !== getTrashItemKey(item))
+  if (!confirmed || isUnmounted) return
+  const deleted = await handleHardDelete(item)
+  if (deleted && !isUnmounted) {
+    selectedKeys.value = selectedKeys.value.filter((k) => k !== getTrashItemKey(item))
+  }
 }
 
 const handleBulkRestore = async () => {
@@ -151,13 +178,14 @@ const handleBulkRestore = async () => {
 
   try {
     const result = await handleRestoreBulk(itemsToRestore)
+    if (isUnmounted) return
     if (result.successCount > 0) {
       if (result.failCount > 0) {
         ToastService.success(
           t('trash.messages.bulkRestorePartial', {
             count: result.successCount,
             failed: result.failCount,
-          })
+          }),
         )
       } else {
         ToastService.success(t('trash.messages.bulkRestoreSuccess', { count: result.successCount }))
@@ -167,7 +195,9 @@ const handleBulkRestore = async () => {
     }
     selectedKeys.value = []
   } catch (error) {
-    ToastService.error(extractApiErrorMessage(error, t('trash.messages.bulkRestoreFailed')))
+    if (!isCanceledError(error) && !isUnmounted) {
+      ToastService.error(extractApiErrorMessage(error, t('trash.messages.bulkRestoreFailed')))
+    }
   }
 }
 
@@ -181,16 +211,25 @@ const handleBulkDelete = async () => {
     confirmText: t('common.delete'),
     cancelText: t('common.cancel'),
   })
-  if (!confirmed) return
+  if (!confirmed || isUnmounted) return
 
   try {
     const result = await handleHardDeleteBulk(itemsToDelete)
-    if (result.success) {
+    if (isUnmounted) return
+    if (result.count > 0 && result.failedCount > 0) {
+      ToastService.warn(
+        t('errors.partialDeleteSummary', { deleted: result.count, failed: result.failedCount }),
+      )
+    } else if (result.count > 0) {
       ToastService.success(t('trash.messages.bulkDeleteSuccess', { count: result.count }))
+    } else if (result.failedCount > 0) {
+      ToastService.error(result.warnMessage || t('trash.messages.bulkDeleteFailed'))
     }
     selectedKeys.value = []
   } catch (error) {
-    ToastService.error(extractApiErrorMessage(error, t('trash.messages.bulkDeleteFailed')))
+    if (!isCanceledError(error) && !isUnmounted) {
+      ToastService.error(extractApiErrorMessage(error, t('trash.messages.bulkDeleteFailed')))
+    }
   }
 }
 </script>

@@ -17,10 +17,12 @@ from utils.datetime_utils import is_future
 class NotificationBase(BaseModel):
     notification_type: NotificationType
     title: str = Field(..., min_length=1, max_length=255)
-    message: str = Field(..., min_length=1)
-    user_id: int = Field(..., gt=0)
+    message: str = Field(..., min_length=1, max_length=10000)
+    user_id: Optional[int] = Field(default=None, gt=0)
     event_id: Optional[int] = Field(default=None, gt=0)
     scheduled_at: Optional[datetime] = None
+
+    model_config = ConfigDict(str_strip_whitespace=True)
 
     @model_validator(mode="after")
     def validate_by_notification_type(self) -> "NotificationBase":
@@ -50,21 +52,41 @@ class NotificationCreate(NotificationBase):
 
 class NotificationUpdate(BaseModel):
     title: Optional[str] = Field(default=None, min_length=1, max_length=255)
-    message: Optional[str] = Field(default=None, min_length=1)
+    message: Optional[str] = Field(default=None, min_length=1, max_length=10000)
     scheduled_at: Optional[datetime] = None
     event_status: Optional[NotificationEventStatus] = None
     respond_status: Optional[NotificationRespondStatus] = None
     general_status: Optional[NotificationGeneralStatus] = None
 
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    @model_validator(mode="after")
+    def reject_null_explicit_fields(self) -> "NotificationUpdate":
+        for field_name in (
+            "title",
+            "message",
+            "scheduled_at",
+            "event_status",
+            "respond_status",
+            "general_status",
+        ):
+            if field_name in self.model_fields_set and getattr(self, field_name) is None:
+                raise ValueError(f"{field_name} cannot be null")
+        return self
+
 
 class NotificationRespondStatusUpdate(BaseModel):
-    message: str = Field(..., min_length=1)
+    message: str = Field(..., min_length=1, max_length=10000)
     respond_status: NotificationRespondStatus
+
+    model_config = ConfigDict(str_strip_whitespace=True)
 
 
 class NotificationGeneralStatusUpdate(BaseModel):
-    message: str = Field(..., min_length=1)
+    message: str = Field(..., min_length=1, max_length=10000)
     general_status: NotificationGeneralStatus
+
+    model_config = ConfigDict(str_strip_whitespace=True)
 
 
 class NotificationResponse(BaseModel):

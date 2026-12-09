@@ -3,12 +3,7 @@
     class="sidebar__logo"
     :class="{ 'sidebar__logo--collapsed': isSidebarCollapsed && isDesktop }"
   >
-    <button
-      type="button"
-      class="sidebar__brand"
-      :title="t('nav.goHome')"
-      @click="$emit('go-home')"
-    >
+    <button type="button" class="sidebar__brand" :title="t('nav.goHome')" @click="$emit('go-home')">
       <img :src="logoImg" :alt="t('app.name')" class="sidebar__logo-img" />
       <span v-show="!isSidebarCollapsed || !isDesktop" class="sidebar__logo-text">
         {{ t('app.shortName') }}

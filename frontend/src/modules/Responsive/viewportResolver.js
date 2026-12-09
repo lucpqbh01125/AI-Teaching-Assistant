@@ -74,7 +74,7 @@ export function matchIphoneViewportGroup(width, height) {
   }
 
   const exact = IPHONE_VIEWPORT_GROUPS.find(
-    (group) => group.width === safeWidth && group.height === safeHeight
+    (group) => group.width === safeWidth && group.height === safeHeight,
   )
   if (exact) return exact
 

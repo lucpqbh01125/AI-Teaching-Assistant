@@ -3,7 +3,7 @@ export default {
     name: 'Trợ lý Giảng dạy AI',
     shortName: 'Trợ lý AI',
     userFallback: 'Người dùng',
-    emailPlaceholder: 'email@example.com',
+    emailPlaceholder: "email{'@'}example.com",
   },
   common: {
     save: 'Lưu',
@@ -34,7 +34,12 @@ export default {
     download: 'Tải xuống',
     copy: 'Sao chép',
     copied: 'Đã sao chép vào bộ nhớ tạm!',
+    retry: 'Thử lại',
+    noResults: 'Không tìm thấy kết quả phù hợp',
     errorOccurred: 'Đã xảy ra lỗi, vui lòng thử lại.',
+    unsavedTitle: 'Hủy thay đổi chưa lưu?',
+    unsavedMessage: 'Bạn có thay đổi chưa lưu. Bạn có chắc chắn muốn đóng mà không lưu không?',
+    discardChanges: 'Bỏ thay đổi',
   },
   nav: {
     home: 'Trang chủ',
@@ -54,6 +59,7 @@ export default {
     switchLanguage: 'Chuyển ngôn ngữ',
     mobileNav: 'Điều hướng di động',
     more: 'Thêm',
+    accountMenu: 'Menu tài khoản',
   },
   routes: {
     dashboard: 'Tổng quan',
@@ -190,6 +196,7 @@ export default {
       priority: 'MỨC ƯU TIÊN',
       statuses: {
         UPLOAD: 'TẢI LÊN',
+        READY: 'SẴN SÀNG',
         RESTORE: 'KHÔI PHỤC',
         IN_PROGRESS: 'ĐANG XỬ LÝ',
         DELETE: 'ĐÃ XÓA',
@@ -208,6 +215,7 @@ export default {
   notifications: {
     title: 'Thông báo',
     unreadCount: '{count} chưa đọc',
+    markAllRead: 'Đọc tất cả',
     empty: 'Không có thông báo nào',
     loadMore: 'Tải thêm thông báo',
     announcementFallback: 'Thông báo',
@@ -239,6 +247,8 @@ export default {
   calendar: {
     toolbarSubtitle: 'Lập kế hoạch lớp học, hạn nộp bài và nhắc lịch thông minh',
     eventsCount: '{count} sự kiện',
+    previousMonth: 'Tháng trước',
+    nextMonth: 'Tháng sau',
     addEvent: 'Tạo sự kiện',
     allTypes: 'Tất cả loại',
     editEvent: 'Chỉnh sửa sự kiện',
@@ -317,6 +327,7 @@ export default {
     allDocuments: 'Tất cả tài liệu',
     filesCount: '{count} tệp',
     recent: 'Gần đây',
+    processAi: 'Xử lý nội dung cho AI',
     table: {
       name: 'Tên',
       size: 'Dung lượng',
@@ -341,12 +352,15 @@ export default {
       folderDeleteFailed: 'Không thể xóa thư mục.',
       folderUploadSuccess: 'Đã tải tệp vào thư mục thành công!',
       folderUploadFailed: 'Không thể tải tệp vào thư mục.',
+      processSuccess: 'Đã xử lý tài liệu cho AI thành công!',
+      processFailed: 'Không thể xử lý tài liệu cho AI.',
     },
     confirm: {
       deleteFileTitle: 'Chuyển tài liệu vào thùng rác',
       deleteFileMessage: 'Bạn có chắc chắn muốn chuyển "{name}" vào thùng rác không?',
       deleteFolderTitle: 'Chuyển thư mục vào thùng rác',
-      deleteFolderMessage: 'Bạn có chắc chắn muốn chuyển thư mục "{name}" cùng nội dung bên trong vào thùng rác không?',
+      deleteFolderMessage:
+        'Bạn có chắc chắn muốn chuyển thư mục "{name}" cùng nội dung bên trong vào thùng rác không?',
     },
   },
   trash: {
@@ -361,6 +375,7 @@ export default {
     searchPlaceholder: 'Tìm trong thùng rác...',
     selectedSingle: 'Đã chọn {count} mục',
     selectedPlural: 'Đã chọn {count} mục',
+    restore: 'Khôi phục',
     restoreSelected: 'Khôi phục đã chọn',
     deleteSelected: 'Xóa đã chọn',
     table: {
@@ -396,7 +411,8 @@ export default {
   },
   chart: {
     bannerTitle: 'Phân tích giảng dạy & học tập',
-    bannerSubtitle: 'Theo dõi tiến độ sự kiện, tỷ lệ phản hồi thông báo và hoạt động tài liệu theo thời gian thực',
+    bannerSubtitle:
+      'Theo dõi tiến độ sự kiện, tỷ lệ phản hồi thông báo và hoạt động tài liệu theo thời gian thực',
     kpiTotalEvents: 'Tổng sự kiện',
     kpiUpcomingEvents: 'Sự kiện sắp tới',
     kpiResponseRate: 'Tỷ lệ phản hồi',
@@ -433,10 +449,9 @@ export default {
   },
   helpCenter: {
     title: 'Chúng tôi có thể giúp gì cho bạn?',
-    subtitlePrefix: 'Khám phá',
+    subtitle:
+      'Khám phá {link} để tìm câu trả lời và hỗ trợ cho quy trình giảng dạy và học tập của bạn.',
     subtitleLink: 'Trợ lý AI',
-    subtitleMiddle: 'để tìm câu trả lời và hỗ trợ cho',
-    subtitleEnd: 'quy trình giảng dạy và học tập của bạn.',
     searchPlaceholder: 'Nhập từ khóa tìm kiếm...',
     popularTopicsLabel: 'Chủ đề phổ biến:',
     learnMore: 'Tìm hiểu thêm →',
@@ -477,7 +492,8 @@ export default {
     },
     contact: {
       title: 'Liên hệ với chúng tôi',
-      subtitle: 'Chúng tôi luôn sẵn sàng hỗ trợ! Hãy gửi tin nhắn và chúng tôi sẽ phản hồi sớm nhất.',
+      subtitle:
+        'Chúng tôi luôn sẵn sàng hỗ trợ! Hãy gửi tin nhắn và chúng tôi sẽ phản hồi sớm nhất.',
       nameLabel: 'Họ và tên',
       namePlaceholder: 'Nhập họ và tên của bạn',
       emailLabel: 'Email',
@@ -566,7 +582,8 @@ export default {
     },
     trash: {
       title: 'Thùng rác đang trống',
-      description: 'Tài liệu và thư mục đã xóa sẽ được lưu giữ tại đây trong 30 ngày trước khi xóa vĩnh viễn.',
+      description:
+        'Tài liệu và thư mục đã xóa sẽ được lưu giữ tại đây trong 30 ngày trước khi xóa vĩnh viễn.',
     },
     calendar: {
       title: 'Chưa có sự kiện nào',
@@ -592,25 +609,35 @@ export default {
   errors: {
     unexpected: 'Đã xảy ra lỗi không mong muốn. Vui lòng thử lại.',
     network: 'Lỗi kết nối mạng. Vui lòng kiểm tra đường truyền và thử lại.',
+    timeout: 'Yêu cầu quá thời gian chờ. Vui lòng thử lại.',
     forbidden: 'Bạn không có quyền thực hiện thao tác này.',
     notFound: 'Không tìm thấy tài nguyên yêu cầu.',
     server: 'Lỗi máy chủ. Vui lòng thử lại sau.',
+    loadFailed: 'Không thể tải dữ liệu. Vui lòng thử lại.',
+    maxFileSizeNote: '(tối đa {size} MB)',
+    newNotificationsCount: 'Bạn có {count} thông báo mới',
+    unsavedLeaveTitle: 'Thay đổi chưa được lưu',
+    unsavedLeaveMessage: 'Bạn có thay đổi chưa lưu. Bạn có chắc muốn rời khỏi trang này?',
+    partialDeleteSummary: 'Đã xóa {deleted} mục; {failed} mục không thể xóa.',
   },
   templates: {
     bannerTitle: 'Thư viện Mẫu Giảng dạy',
-    bannerSubtitle: 'Quản lý mẫu thông báo, giao bài tập và phản hồi sinh viên có hỗ trợ biến động.',
+    bannerSubtitle:
+      'Quản lý mẫu thông báo, giao bài tập và phản hồi sinh viên có hỗ trợ biến động.',
     createNew: 'Tạo mẫu mới',
     createTitle: 'Tạo mẫu nội dung mới',
     editTitle: 'Chỉnh sửa mẫu nội dung',
     searchPlaceholder: 'Tìm theo tên hoặc nội dung mẫu...',
     emptyTitle: 'Chưa có mẫu nội dung nào',
-    emptyDesc: 'Tạo mẫu đầu tiên với biến {{ten_sinh_vien}}, {{mon_hoc}} để tái sử dụng nhanh chóng.',
+    emptyDesc:
+      "Tạo mẫu đầu tiên với biến {'{{ten_sinh_vien}}'}, {'{{mon_hoc}}'} để tái sử dụng nhanh chóng.",
     nameLabel: 'Tên mẫu',
     namePlaceholder: 'VD: Thông báo hạn nộp bài tập lớn',
     categoryLabel: 'Danh mục',
     contentLabel: 'Nội dung mẫu',
-    contentPlaceholder: 'Xin chào {{student_name}}, hạn nộp bài {{assignment}} là {{deadline}}...',
-    variableHint: 'Dùng cú pháp {{ten_bien}} để tự động trích xuất biến xem trước.',
+    contentPlaceholder:
+      "Xin chào {'{{student_name}}'}, hạn nộp bài {'{{assignment}}'} là {'{{deadline}}'}...",
+    variableHint: "Dùng cú pháp {'{{ten_bien}}'} để tự động trích xuất biến xem trước.",
     preview: 'Xem trước',
     renderedOutput: 'Kết quả hiển thị',
     validationRequired: 'Vui lòng nhập đầy đủ tên và nội dung mẫu.',

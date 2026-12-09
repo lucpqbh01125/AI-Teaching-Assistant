@@ -184,7 +184,7 @@ const translatePriority = (priority) => {
 
 .table-header {
   display: grid;
-  grid-template-columns: 2.4fr 1fr 1fr 1fr;
+  grid-template-columns: minmax(0, 2.4fr) repeat(3, minmax(0, 1fr));
   gap: 1rem;
   padding: 0.8571rem 1.1429rem;
   background: var(--color-slate-50);
@@ -203,7 +203,7 @@ const translatePriority = (priority) => {
 
 .activity-row {
   display: grid;
-  grid-template-columns: 2.4fr 1fr 1fr 1fr;
+  grid-template-columns: minmax(0, 2.4fr) repeat(3, minmax(0, 1fr));
   gap: 1rem;
   align-items: center;
   padding: 0.9286rem 1.1429rem;

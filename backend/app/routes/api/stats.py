@@ -24,7 +24,9 @@ router = APIRouter()
 
 
 @router.get("/health")
-def stats_health_check():
+def stats_health_check(
+    _: User = Depends(get_current_user),
+):
     return {"status": "ok", "message": "Stats API is working"}
 
 

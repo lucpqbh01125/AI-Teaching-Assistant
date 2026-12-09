@@ -1,21 +1,33 @@
 """Password hashing, JWT access/refresh token helpers, token revocation, and rate limiting."""
 
-import time
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from typing import Any, Dict, Optional
 
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 
-from cache.redis_client import get_cache, incr_with_ttl, set_cache
+from cache.redis_client import get_cache, incr_with_ttl, set_cache, set_if_absent
 from core.config import settings
-from core.constants import PASSWORD_HASH_SCHEME
+from core.constants import (
+    CACHE_PREFIX_RATE_LIMIT,
+    CACHE_PREFIX_REVOKED_JTI,
+    PASSWORD_HASH_SCHEME,
+    TOKEN_TYPE_ACCESS,
+    TOKEN_TYPE_REFRESH,
+)
+from utils.datetime_utils import utc_now
 
 pwd_context = CryptContext(schemes=[PASSWORD_HASH_SCHEME], deprecated="auto")
 
-_REVOKED_TOKEN_PREFIX = "revoked_jti:"
-_RATE_LIMIT_PREFIX = "rate_limit:"
+_JWT_DECODE_OPTIONS = {
+    "verify_signature": True,
+    "verify_exp": True,
+    "verify_iat": True,
+    "require_exp": True,
+    "require_iat": True,
+    "require_sub": True,
+}
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -33,7 +45,7 @@ def create_access_token(
 ) -> str:
     """Create a signed JWT access token with `jti`, `type`, `iat`, and `exp` claims."""
     to_encode = data.copy()
-    now = datetime.now(timezone.utc)
+    now = utc_now()
     expire = now + (
         expires_delta
         if expires_delta is not None
@@ -42,7 +54,7 @@ def create_access_token(
     to_encode.update(
         {
             "jti": uuid.uuid4().hex,
-            "type": "access",
+            "type": TOKEN_TYPE_ACCESS,
             "iat": now,
             "exp": expire,
         }
@@ -55,7 +67,7 @@ def create_refresh_token(
 ) -> str:
     """Create a signed JWT refresh token."""
     to_encode = data.copy()
-    now = datetime.now(timezone.utc)
+    now = utc_now()
     expire = now + (
         expires_delta
         if expires_delta is not None
@@ -64,7 +76,7 @@ def create_refresh_token(
     to_encode.update(
         {
             "jti": uuid.uuid4().hex,
-            "type": "refresh",
+            "type": TOKEN_TYPE_REFRESH,
             "iat": now,
             "exp": expire,
         }
@@ -72,19 +84,29 @@ def create_refresh_token(
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
-def decode_token(token: str, expected_type: Optional[str] = "access") -> Optional[Dict[str, Any]]:
-    """Decode and validate a JWT token, checking token type and revocation denylist."""
+def decode_token(
+    token: str, expected_type: Optional[str] = TOKEN_TYPE_ACCESS
+) -> Optional[Dict[str, Any]]:
+    """Decode and validate a JWT token, checking required claims, token type, and revocation denylist."""
     try:
-        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        payload = jwt.decode(
+            token,
+            settings.SECRET_KEY,
+            algorithms=[settings.ALGORITHM],
+            options=_JWT_DECODE_OPTIONS,
+        )
     except JWTError:
         return None
 
-    token_type = payload.get("type", "access")
+    token_type = payload.get("type")
     if expected_type is not None and token_type != expected_type:
         return None
 
     jti = payload.get("jti")
-    if jti and is_token_revoked(jti):
+    if not isinstance(jti, str) or not jti.strip():
+        return None
+
+    if is_token_revoked(jti):
         return None
 
     return payload
@@ -92,26 +114,57 @@ def decode_token(token: str, expected_type: Optional[str] = "access") -> Optiona
 
 def decode_access_token(token: str) -> Optional[Dict[str, Any]]:
     """Decode and validate a JWT access token; returns None on invalid/expired/revoked token."""
-    return decode_token(token, expected_type="access")
+    return decode_token(token, expected_type=TOKEN_TYPE_ACCESS)
+
+
+def _compute_revocation_ttl(payload: Dict[str, Any]) -> int:
+    exp = payload.get("exp")
+    if isinstance(exp, (int, float)):
+        return max(int(exp - utc_now().timestamp()), 60)
+    return 3600
 
 
 def revoke_token_payload(payload: Dict[str, Any]) -> None:
     """Record a token's `jti` in the cache denylist until its expiration time."""
     jti = payload.get("jti")
-    exp = payload.get("exp")
     if not jti:
         return
-    ttl = max(int(exp - time.time()), 60) if isinstance(exp, (int, float)) else 3600
-    set_cache(f"{_REVOKED_TOKEN_PREFIX}{jti}", True, ttl=ttl)
+    set_cache(f"{CACHE_PREFIX_REVOKED_JTI}{jti}", True, ttl=_compute_revocation_ttl(payload))
+
+
+def revoke_token_payload_once(payload: Dict[str, Any]) -> bool:
+    """
+    Atomically revoke a token's `jti` (SET NX EX).
+    Returns True if this caller performed the revocation, False if already revoked (replay/race).
+    """
+    jti = payload.get("jti")
+    if not jti:
+        return False
+    return set_if_absent(
+        f"{CACHE_PREFIX_REVOKED_JTI}{jti}", True, ttl=_compute_revocation_ttl(payload)
+    )
 
 
 def is_token_revoked(jti: str) -> bool:
     """Check whether a JWT ID has been explicitly revoked."""
-    return bool(get_cache(f"{_REVOKED_TOKEN_PREFIX}{jti}"))
+    return bool(get_cache(f"{CACHE_PREFIX_REVOKED_JTI}{jti}"))
+
+
+def verify_token_version(payload: Dict[str, Any], user: Any) -> bool:
+    """Verify that the JWT `tv` claim strictly matches the user's current `token_version`."""
+    token_version = payload.get("tv")
+    if token_version is None or isinstance(token_version, bool):
+        return False
+    try:
+        parsed_version = int(token_version)
+    except (TypeError, ValueError):
+        return False
+    current_version = int(getattr(user, "token_version", 1) or 1)
+    return parsed_version == current_version
 
 
 def check_rate_limit(scope: str, identifier: str, max_requests: int, window_seconds: int) -> bool:
     """Return True if the request is allowed within the rate limit window, False if exceeded."""
-    key = f"{_RATE_LIMIT_PREFIX}{scope}:{identifier}"
+    key = f"{CACHE_PREFIX_RATE_LIMIT}{scope}:{identifier}"
     count = incr_with_ttl(key, ttl=window_seconds)
     return count <= max_requests

@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue'
 import { getAppIntlLocale, translate } from '@/plugins/i18n'
 import { toLocalDateString } from '@/utils/date'
+import { parseToDate } from '@/utils/timezone'
 
 const WEEKDAY_KEYS = Object.freeze(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'])
 
@@ -10,14 +11,14 @@ export function useCalendar() {
   const selectedDate = ref(new Date())
 
   const weekdays = computed(() =>
-    WEEKDAY_KEYS.map((key) => translate(`dashboard.calendar.weekdays.${key}`))
+    WEEKDAY_KEYS.map((key) => translate(`dashboard.calendar.weekdays.${key}`)),
   )
 
   const currentMonthYear = computed(() =>
     currentDate.value.toLocaleDateString(getAppIntlLocale(), {
       month: 'long',
       year: 'numeric',
-    })
+    }),
   )
 
   const getEventsForDate = (date) => {
@@ -32,7 +33,7 @@ export function useCalendar() {
     selectedDate.value.toLocaleDateString(getAppIntlLocale(), {
       month: 'short',
       day: 'numeric',
-    })
+    }),
   )
 
   const calendarDays = computed(() => {
@@ -99,8 +100,8 @@ export function useCalendar() {
 
   const formatEventTime = (datetime) => {
     if (!datetime) return ''
-    const date = new Date(datetime)
-    if (Number.isNaN(date.getTime())) return ''
+    const date = parseToDate(datetime)
+    if (!date) return ''
     return date.toLocaleTimeString(getAppIntlLocale(), {
       hour: 'numeric',
       minute: '2-digit',
@@ -112,7 +113,7 @@ export function useCalendar() {
     currentDate.value = new Date(
       currentDate.value.getFullYear(),
       currentDate.value.getMonth() - 1,
-      1
+      1,
     )
   }
 
@@ -120,7 +121,7 @@ export function useCalendar() {
     currentDate.value = new Date(
       currentDate.value.getFullYear(),
       currentDate.value.getMonth() + 1,
-      1
+      1,
     )
   }
 

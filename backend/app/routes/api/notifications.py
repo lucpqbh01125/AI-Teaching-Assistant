@@ -52,9 +52,13 @@ def create_external_notification_endpoint(
     Create notification from an internal service (X-Internal-API-Key).
     Regular JWT users can only create notifications for themselves.
     """
-    if caller is not None and caller.id != notification.user_id:
-        raise ForbiddenError(
-            "External cross-user notifications require X-Internal-API-Key"
+    if caller is not None:
+        if notification.user_id is not None and caller.id != notification.user_id:
+            raise ForbiddenError(
+                "External cross-user notifications require X-Internal-API-Key"
+            )
+        return notification_service.create_notification(
+            notification, target_user_id=caller.id
         )
     return notification_service.create_notification(notification)
 

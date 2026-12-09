@@ -12,7 +12,7 @@ export function buildListParams(params = {}, defaults = {}) {
     ...params,
   }
 
-  return Object.entries(merged).reduce((acc, [key, value]) => {
+  const normalized = Object.entries(merged).reduce((acc, [key, value]) => {
     if (value === null || value === undefined) return acc
     if (typeof value === 'string') {
       const trimmed = value.trim()
@@ -23,10 +23,49 @@ export function buildListParams(params = {}, defaults = {}) {
     acc[key] = value
     return acc
   }, {})
+
+  if (normalized.skip !== undefined) {
+    const parsedSkip = Number.parseInt(normalized.skip, 10)
+    normalized.skip = Number.isFinite(parsedSkip)
+      ? Math.max(0, parsedSkip)
+      : PAGINATION.DEFAULT_SKIP
+  }
+  if (normalized.limit !== undefined) {
+    const parsedLimit = Number.parseInt(normalized.limit, 10)
+    normalized.limit = Number.isFinite(parsedLimit)
+      ? Math.min(PAGINATION.MAX_LIMIT, Math.max(1, parsedLimit))
+      : PAGINATION.DEFAULT_LIMIT
+  }
+
+  return normalized
+}
+
+export function createInvalidResponseError(message = 'Invalid API response structure') {
+  const err = new Error(message)
+  err.code = 'ERR_INVALID_RESPONSE'
+  return err
+}
+
+/**
+ * Strictly parse a non-negative finite number, rejecting null, '', whitespace, booleans, objects, and arrays.
+ */
+export function parseStrictNonNegativeNumber(raw) {
+  if (raw === null || raw === undefined || typeof raw === 'boolean' || typeof raw === 'object') {
+    return null
+  }
+  if (typeof raw === 'string' && raw.trim() === '') {
+    return null
+  }
+  const num = Number(raw)
+  if (!Number.isFinite(num) || num < 0) {
+    return null
+  }
+  return num
 }
 
 /**
  * Normalize backend list payloads into a consistent { items, total } contract.
+ * Throws ERR_INVALID_RESPONSE on malformed payloads instead of silently coercing to [].
  */
 export function normalizeListResponse(payload, itemsKey = 'items') {
   if (Array.isArray(payload)) {
@@ -36,12 +75,29 @@ export function normalizeListResponse(payload, itemsKey = 'items') {
     }
   }
 
-  const rawItems = payload?.[itemsKey]
-  const items = Array.isArray(rawItems) ? rawItems : []
-  const total = Number(payload?.total ?? items.length)
+  if (!payload || typeof payload !== 'object') {
+    throw createInvalidResponseError('Expected list response object or array')
+  }
+
+  const rawItems = payload[itemsKey]
+  if (!Array.isArray(rawItems)) {
+    throw createInvalidResponseError(`Expected array at response.${itemsKey}`)
+  }
+
+  const rawTotal = payload.total
+  if (rawTotal !== undefined) {
+    const parsedTotal = parseStrictNonNegativeNumber(rawTotal)
+    if (parsedTotal === null) {
+      throw createInvalidResponseError('Expected non-negative numeric response.total')
+    }
+    return {
+      items: rawItems,
+      total: parsedTotal,
+    }
+  }
 
   return {
-    items,
-    total: Number.isNaN(total) ? items.length : total,
+    items: rawItems,
+    total: rawItems.length,
   }
 }

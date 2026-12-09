@@ -1,65 +1,79 @@
 <template>
   <main class="main-content">
     <div class="settings-container">
-      <ProfileSummaryCard
-        :name="userProfile.name"
-        :email="userProfile.email"
-        :role-display-name="roleDisplayName"
-        :department="userProfile.department"
-        :institution="userProfile.institution"
-        :phone="userProfile.phone"
-        :bio="userProfile.bio"
-        :language-display-name="languageDisplayName"
-        :documents-count="workspaceStats.documents"
-        :events-count="workspaceStats.events"
-        :completeness="profileCompleteness"
-        @toggle-edit="toggleEditProfile"
+      <VNoData
+        v-if="!isLoading && loadError"
+        variant="default"
+        :title="t('errors.loadFailed')"
+        :description="loadError"
+        :action-label="t('common.retry')"
+        :action-icon="APP_ICONS.REFRESH"
+        @action="initSettings"
       />
 
-      <PersonalInfoSection
-        v-model:name="userProfile.name"
-        v-model:email="userProfile.email"
-        v-model:role="userProfile.role"
-        v-model:phone="userProfile.phone"
-        v-model:department="userProfile.department"
-        v-model:institution="userProfile.institution"
-        v-model:bio="userProfile.bio"
-        :editable="editMode.personal"
-        @toggle-edit="toggleEditField('personal')"
-      />
+      <template v-else>
+        <ProfileSummaryCard
+          :name="userProfile.name"
+          :email="userProfile.email"
+          :role-display-name="roleDisplayName"
+          :department="userProfile.department"
+          :institution="userProfile.institution"
+          :phone="userProfile.phone"
+          :bio="userProfile.bio"
+          :language-display-name="languageDisplayName"
+          :documents-count="workspaceStats.documents"
+          :events-count="workspaceStats.events"
+          :completeness="profileCompleteness"
+          @toggle-edit="toggleEditProfile"
+        />
 
-      <AccountPreferencesSection
-        v-model:language="userProfile.language"
-        v-model:desktop-reminders="userProfile.desktopReminders"
-        v-model:sound-alerts="userProfile.soundAlerts"
-        v-model:weekly-digest="userProfile.weeklyDigest"
-        :editable="editMode.account"
-        @toggle-edit="toggleEditField('account')"
-      />
+        <PersonalInfoSection
+          v-model:name="userProfile.name"
+          v-model:email="userProfile.email"
+          v-model:role="userProfile.role"
+          v-model:phone="userProfile.phone"
+          v-model:department="userProfile.department"
+          v-model:institution="userProfile.institution"
+          v-model:bio="userProfile.bio"
+          :editable="editMode.personal"
+          :saving="isSaving"
+          @toggle-edit="toggleEditField('personal')"
+        />
 
-      <div class="save-bar" :class="{ 'save-bar--dirty': hasChanges }">
-        <span v-if="hasChanges" class="save-bar__hint">
-          {{ t('settings.unsavedChangesHint') }}
-        </span>
-        <div class="save-bar__actions">
-          <VButton
-            v-if="hasChanges"
-            variant="secondary"
-            size="md"
-            :disabled="isSaving"
-            :label="t('common.resetChanges')"
-            @click="resetChanges"
-          />
-          <VButton
-            variant="primary"
-            size="md"
-            :disabled="!hasChanges"
-            :loading="isSaving"
-            :label="isSaving ? t('common.saving') : t('common.saveChanges')"
-            @click="saveSettings"
-          />
+        <AccountPreferencesSection
+          v-model:language="userProfile.language"
+          v-model:desktop-reminders="userProfile.desktopReminders"
+          v-model:sound-alerts="userProfile.soundAlerts"
+          v-model:weekly-digest="userProfile.weeklyDigest"
+          :editable="editMode.account"
+          :saving="isSaving"
+          @toggle-edit="toggleEditField('account')"
+        />
+
+        <div class="save-bar" :class="{ 'save-bar--dirty': hasChanges }">
+          <span v-if="hasChanges" class="save-bar__hint">
+            {{ t('settings.unsavedChangesHint') }}
+          </span>
+          <div class="save-bar__actions">
+            <VButton
+              v-if="hasChanges"
+              variant="secondary"
+              size="md"
+              :disabled="isSaving"
+              :label="t('common.resetChanges')"
+              @click="resetChanges"
+            />
+            <VButton
+              variant="primary"
+              size="md"
+              :disabled="!hasChanges"
+              :loading="isSaving"
+              :label="isSaving ? t('common.saving') : t('common.saveChanges')"
+              @click="saveSettings"
+            />
+          </div>
         </div>
-      </div>
+      </template>
 
       <VLoadingState
         v-if="isLoading"
@@ -74,9 +88,13 @@
 <script setup>
 import { onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { onBeforeRouteLeave } from 'vue-router'
+import { APP_ICONS } from '@/constants'
 import { useSettings } from '@/modules/Settings'
+import ConfirmService from '@/services/confirm.service'
 import VButton from '@/views/components/VButton/VButton.vue'
 import VLoadingState from '@/views/components/VLoadingState/VLoadingState.vue'
+import VNoData from '@/views/components/VNoData/VNoData.vue'
 import AccountPreferencesSection from '@/views/sections/Settings/AccountPreferencesSection.vue'
 import PersonalInfoSection from '@/views/sections/Settings/PersonalInfoSection.vue'
 import ProfileSummaryCard from '@/views/sections/Settings/ProfileSummaryCard.vue'
@@ -89,6 +107,7 @@ const {
   workspaceStats,
   isLoading,
   isSaving,
+  loadError,
   languageDisplayName,
   roleDisplayName,
   profileCompleteness,
@@ -99,6 +118,16 @@ const {
   resetChanges,
   initSettings,
 } = useSettings()
+
+onBeforeRouteLeave(async () => {
+  if (!hasChanges.value || isSaving.value) return true
+  return ConfirmService.warning({
+    title: t('errors.unsavedLeaveTitle'),
+    message: t('errors.unsavedLeaveMessage'),
+    confirmText: t('common.confirm'),
+    cancelText: t('common.cancel'),
+  })
+})
 
 onMounted(initSettings)
 </script>

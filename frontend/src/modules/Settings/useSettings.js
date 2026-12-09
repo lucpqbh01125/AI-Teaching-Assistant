@@ -1,15 +1,18 @@
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, onBeforeUnmount } from 'vue'
 import { DashboardApi } from '@/api'
+import { useAbortController } from '@/composables'
 import { EMAIL_REGEX } from '@/constants'
-import { getAppLocale, setAppLocale, translate } from '@/plugins/i18n'
-import { ProfileMetaStorage } from '@/services/storage.service'
+import i18n, { getAppLocale, setAppLocale, translate } from '@/plugins/i18n'
 import ToastService from '@/services/toast.service'
 import { useAuthStore } from '@/stores'
 import { extractApiErrorMessage, isCanceledError } from '@/utils/error'
+import { parseStrictNonNegativeNumber } from '@/utils/list'
 import { logger } from '@/utils/logger'
 
+const KNOWN_ROLES = new Set(['lecturer', 'assistant', 'student', 'researcher'])
+
 const DEFAULT_META = Object.freeze({
-  role: 'assistant',
+  role: 'lecturer',
   phone: '',
   department: '',
   institution: '',
@@ -42,16 +45,25 @@ export function useSettings() {
 
   const isLoading = ref(false)
   const isSaving = ref(false)
+  const isInitialized = ref(false)
+  const loadError = ref('')
+  let isUnmounted = false
+  const { newSignal, abort } = useAbortController({ autoCleanup: false })
 
-  const getUserStorageKey = (userData) => userData?.id || userData?.email || authStore.user?.id || 'default'
+  onBeforeUnmount(() => {
+    isUnmounted = true
+    abort()
+  })
 
   const languageDisplayName = computed(() =>
-    userProfile.language === 'vi' ? translate('common.vietnamese') : translate('common.english')
+    userProfile.language === 'vi' ? translate('common.vietnamese') : translate('common.english'),
   )
 
   const roleDisplayName = computed(() => {
-    const key = `settings.roles.${userProfile.role || 'assistant'}`
-    return translate(key)
+    const rawRole = String(userProfile.role || DEFAULT_META.role).trim()
+    const normalized = rawRole.toLowerCase()
+    const key = `settings.roles.${normalized}`
+    return i18n.global.te(key) ? translate(key) : rawRole
   })
 
   const profileCompleteness = computed(() => {
@@ -70,35 +82,46 @@ export function useSettings() {
 
   const loadUserData = (userData) => {
     if (!userData) return
-    const savedMeta = ProfileMetaStorage.get(getUserStorageKey(userData))
-    const prefs = userData.preferences && typeof userData.preferences === 'object'
-      ? userData.preferences
-      : {}
+    const prefs =
+      userData.preferences && typeof userData.preferences === 'object' ? userData.preferences : {}
+    const rawRole = String(userData.role || DEFAULT_META.role).trim()
+    const normalizedRole = KNOWN_ROLES.has(rawRole.toLowerCase())
+      ? rawRole.toLowerCase()
+      : rawRole || DEFAULT_META.role
+
     Object.assign(userProfile, {
       ...DEFAULT_META,
-      ...savedMeta,
-      role: userData.role || savedMeta?.role || DEFAULT_META.role,
-      phone: userData.phone ?? savedMeta?.phone ?? '',
-      department: userData.department ?? savedMeta?.department ?? '',
-      institution: userData.institution ?? savedMeta?.institution ?? '',
-      bio: userData.bio ?? savedMeta?.bio ?? '',
-      desktopReminders: prefs.desktopReminders ?? savedMeta?.desktopReminders ?? true,
-      soundAlerts: prefs.soundAlerts ?? savedMeta?.soundAlerts ?? true,
-      weeklyDigest: prefs.weeklyDigest ?? savedMeta?.weeklyDigest ?? false,
+      role: normalizedRole,
+      phone: userData.phone ?? '',
+      department: userData.department ?? '',
+      institution: userData.institution ?? '',
+      bio: userData.bio ?? '',
+      desktopReminders: prefs.desktopReminders ?? true,
+      soundAlerts: prefs.soundAlerts ?? true,
+      weeklyDigest: prefs.weeklyDigest ?? false,
       name: userData.name || '',
       email: userData.email || '',
       language: prefs.language || getAppLocale(),
     })
     Object.assign(originalProfile, { ...userProfile })
+    isInitialized.value = true
   }
 
   const loadWorkspaceStats = async () => {
+    const signal = newSignal()
     try {
-      const overview = await DashboardApi.getOverview({ silentError: true })
-      workspaceStats.documents = Number(overview?.documents ?? 0)
-      workspaceStats.events = Number(overview?.events ?? overview?.events_today ?? 0)
-    } catch {
-      // Non-blocking decorative stats
+      const overview = await DashboardApi.getOverview({ signal, silentError: true })
+      if (signal.aborted || isUnmounted) return
+      if (overview && typeof overview === 'object' && !Array.isArray(overview)) {
+        const docsCount = parseStrictNonNegativeNumber(overview.documents)
+        const eventsCount = parseStrictNonNegativeNumber(overview.events ?? overview.events_today)
+        if (docsCount !== null) workspaceStats.documents = docsCount
+        if (eventsCount !== null) workspaceStats.events = eventsCount
+      }
+    } catch (error) {
+      if (!isCanceledError(error)) {
+        logger.warn('useSettings', 'Workspace stats unavailable', error)
+      }
     }
   }
 
@@ -114,13 +137,14 @@ export function useSettings() {
     }
   }
 
-  const hasChanges = computed(() =>
-    Object.keys(userProfile).some((key) => userProfile[key] !== originalProfile[key])
-  )
+  const hasChanges = computed(() => {
+    if (!isInitialized.value) return false
+    return Object.keys(userProfile).some((key) => userProfile[key] !== originalProfile[key])
+  })
 
   const validateProfile = () => {
-    const name = userProfile.name.trim()
-    const email = userProfile.email.trim()
+    const name = String(userProfile.name ?? '').trim()
+    const email = String(userProfile.email ?? '').trim()
     if (!name) {
       ToastService.error(translate('settings.validation.nameRequired'))
       return false
@@ -133,6 +157,7 @@ export function useSettings() {
   }
 
   const saveSettings = async () => {
+    if (isSaving.value) return
     if (!validateProfile()) return
 
     isSaving.value = true
@@ -144,40 +169,32 @@ export function useSettings() {
         language: userProfile.language,
       }
       const updatedUser = await authStore.updateUser({
-        name: userProfile.name.trim(),
-        email: userProfile.email.trim(),
+        name: String(userProfile.name ?? '').trim(),
+        email: String(userProfile.email ?? '').trim(),
         role: userProfile.role,
-        phone: userProfile.phone.trim(),
-        department: userProfile.department.trim(),
-        institution: userProfile.institution.trim(),
-        bio: userProfile.bio.trim(),
+        phone: String(userProfile.phone ?? '').trim(),
+        department: String(userProfile.department ?? '').trim(),
+        institution: String(userProfile.institution ?? '').trim(),
+        bio: String(userProfile.bio ?? '').trim(),
         preferences,
       })
+      if (isUnmounted) return
 
       setAppLocale(userProfile.language)
-
-      ProfileMetaStorage.set(getUserStorageKey(updatedUser), {
-        role: userProfile.role,
-        phone: userProfile.phone.trim(),
-        department: userProfile.department.trim(),
-        institution: userProfile.institution.trim(),
-        bio: userProfile.bio.trim(),
-        ...preferences,
-      })
 
       loadUserData(updatedUser)
       editMode.personal = false
       editMode.account = false
       ToastService.success(translate('settings.messages.saveSuccess'))
     } catch (error) {
-      if (!isCanceledError(error)) {
+      if (!isCanceledError(error) && !isUnmounted) {
         logger.error('useSettings', 'Failed to save settings', error)
-        ToastService.error(
-          extractApiErrorMessage(error, translate('settings.messages.saveFailed'))
-        )
+        ToastService.error(extractApiErrorMessage(error, translate('settings.messages.saveFailed')))
       }
     } finally {
-      isSaving.value = false
+      if (!isUnmounted) {
+        isSaving.value = false
+      }
     }
   }
 
@@ -188,6 +205,7 @@ export function useSettings() {
   }
 
   const initSettings = async () => {
+    loadError.value = ''
     loadWorkspaceStats()
     if (authStore.user) {
       loadUserData(authStore.user)
@@ -196,13 +214,19 @@ export function useSettings() {
     isLoading.value = true
     try {
       await authStore.fetchUser()
+      if (isUnmounted) return
       if (authStore.user) {
         loadUserData(authStore.user)
       }
     } catch (error) {
-      logger.error('useSettings', 'Failed to fetch user profile', error)
+      if (!isCanceledError(error) && !isUnmounted) {
+        logger.error('useSettings', 'Failed to fetch user profile', error)
+        loadError.value = extractApiErrorMessage(error, translate('errors.loadFailed'))
+      }
     } finally {
-      isLoading.value = false
+      if (!isUnmounted) {
+        isLoading.value = false
+      }
     }
   }
 
@@ -213,6 +237,7 @@ export function useSettings() {
     workspaceStats,
     isLoading,
     isSaving,
+    loadError,
     languageDisplayName,
     roleDisplayName,
     profileCompleteness,

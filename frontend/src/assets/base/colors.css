@@ -11,20 +11,9 @@
 
   /* Typography */
   --font-display:
-    'Plus Jakarta Sans',
-    'Inter',
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    sans-serif;
+    'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-sans:
-    'Inter',
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    Roboto,
-    'Helvetica Neue',
-    sans-serif;
+    'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
 
   /* Base */
   --color-white: #ffffff;
@@ -120,9 +109,10 @@
 
   /* Centralized Z-Index Scale (ChatBox strictly below Vuetify overlays) */
   --z-sticky: 100;
+  --z-bottom-nav: 180;
   --z-dropdown: 190;
   --z-sidebar: 250;
-  --z-bottom-nav: 260;
+  --z-loading-overlay: 1000;
   --z-chat: 1100;
   --z-chat-fab: 1101;
   --z-overlay: 2400;

@@ -9,7 +9,8 @@
         role="button"
         tabindex="0"
         @click="$emit('view-file', r)"
-        @keydown.enter="$emit('view-file', r)"
+        @keydown.enter.prevent="$emit('view-file', r)"
+        @keydown.space.prevent="$emit('view-file', r)"
       >
         <div class="recent-card-content">
           <div class="icon-wrapper">
@@ -86,6 +87,11 @@ const { t } = useI18n()
   border-color: var(--color-primary-200);
   box-shadow: var(--shadow-md);
   transform: translateY(-0.0714rem);
+}
+
+.recent-card:focus-visible {
+  outline: 2px solid var(--color-primary-500);
+  outline-offset: 2px;
 }
 
 .recent-card-content {

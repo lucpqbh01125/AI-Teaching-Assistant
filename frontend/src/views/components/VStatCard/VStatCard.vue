@@ -2,7 +2,11 @@
   <article
     class="v-stat-card"
     :class="[`v-stat-card--${tone}`, { 'v-stat-card--clickable': clickable }]"
+    :role="clickable ? 'button' : undefined"
+    :tabindex="clickable ? 0 : undefined"
     @click="clickable && $emit('click')"
+    @keydown.enter.prevent="clickable && $emit('click')"
+    @keydown.space.prevent="clickable && $emit('click')"
   >
     <div class="v-stat-card__top">
       <div class="v-stat-card__icon">
@@ -66,9 +70,7 @@ const props = defineProps({
 
 defineEmits(['click'])
 
-const clampedProgress = computed(() =>
-  Math.max(0, Math.min(100, Number(props.progress) || 0))
-)
+const clampedProgress = computed(() => Math.max(0, Math.min(100, Number(props.progress) || 0)))
 </script>
 
 <style scoped>
@@ -98,6 +100,11 @@ const clampedProgress = computed(() =>
 
 .v-stat-card--clickable {
   cursor: pointer;
+}
+
+.v-stat-card--clickable:focus-visible {
+  outline: 2px solid var(--color-primary-500);
+  outline-offset: 2px;
 }
 
 .v-stat-card__top {

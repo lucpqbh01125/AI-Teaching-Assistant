@@ -23,6 +23,7 @@ export function useEmailAvailability({
 
     try {
       const res = await AccountApi.checkEmail(email, { signal, silentError: true })
+      if (signal.aborted) return
       const exists = Boolean(res?.exists)
       if (expectExists && !exists) {
         emailError.value = translate('auth.validation.emailNotFound')
@@ -32,11 +33,13 @@ export function useEmailAvailability({
         emailError.value = ''
       }
     } catch (error) {
-      if (!isCanceledError(error)) {
+      if (!isCanceledError(error) && !signal.aborted) {
         emailError.value = ''
       }
     } finally {
-      isChecking.value = false
+      if (!signal.aborted) {
+        isChecking.value = false
+      }
     }
   }, delay)
 
@@ -44,6 +47,8 @@ export function useEmailAvailability({
     const email = (rawEmail || '').trim().toLowerCase()
     emailError.value = ''
     runCheck.cancel()
+    abort()
+    isChecking.value = false
 
     if (!email) return
     if (!EMAIL_REGEX.test(email)) {

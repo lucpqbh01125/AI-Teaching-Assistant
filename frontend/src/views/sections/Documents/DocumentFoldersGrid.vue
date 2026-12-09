@@ -1,19 +1,28 @@
-﻿<template>
+<template>
   <div v-if="folders.length" class="folders-section">
     <div
       v-for="folder in folders"
       :key="folder.id"
       class="folder"
-      :class="{ 'folder-selected': selectedFolderId === folder.id }"
+      role="button"
+      tabindex="0"
+      :class="{ 'folder-selected': String(selectedFolderId ?? '') === String(folder.id) }"
       @click="$emit('select-folder', folder.id)"
+      @keydown.enter.prevent="$emit('select-folder', folder.id)"
+      @keydown.space.prevent="$emit('select-folder', folder.id)"
     >
       <div class="folder-icon">
-        <VIcon :icon="APP_ICONS.FOLDER" size="2.4286rem" :color="BASE_COLORS.accent600" :filled="true" />
+        <VIcon
+          :icon="APP_ICONS.FOLDER"
+          size="2.4286rem"
+          :color="BASE_COLORS.accent600"
+          :filled="true"
+        />
       </div>
       <div class="folder-name">{{ folder.name }}</div>
       <div class="folder-meta">
-        {{ t('documents.filesCount', { count: folder.document_count || 0 }) }} ãƒ»
-        {{ folder.total_size_formatted || formatSize(folder.total_size || 0) }}
+        {{ t('documents.filesCount', { count: folder.document_count ?? 0 }) }} ·
+        {{ folder.total_size_formatted || formatSize(folder.total_size ?? null) }}
       </div>
     </div>
   </div>
@@ -65,6 +74,11 @@ const { t } = useI18n()
   transform: translateY(-0.1429rem);
   border-color: var(--color-primary-200);
   box-shadow: var(--shadow-md);
+}
+
+.folder:focus-visible {
+  outline: 2px solid var(--color-primary-500);
+  outline-offset: 2px;
 }
 
 .folder-selected {

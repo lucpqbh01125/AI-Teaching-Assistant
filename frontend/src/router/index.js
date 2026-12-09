@@ -3,6 +3,9 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 import { ROUTE_NAMES, ROUTES } from '@/constants'
 import { translate } from '@/plugins/i18n'
+import { useFeedbackStore } from '@/stores/modules/feedback'
+import { useLayoutStore } from '@/stores/modules/layout'
+import { useNotificationStore } from '@/stores/modules/notification'
 import { authGuard } from './auth.guard'
 import { authRoutes } from './authRoutes'
 import { calendarRoutes } from './calendarRoutes'
@@ -22,12 +25,7 @@ const router = createRouter({
       name: ROUTE_NAMES.ROOT,
       redirect: ROUTES.DASHBOARD,
       component: () => import('@/layouts/DashboardLayout.vue'),
-      children: [
-        ...dashboardRoutes,
-        ...documentRoutes,
-        ...calendarRoutes,
-        ...profileRoutes,
-      ],
+      children: [...dashboardRoutes, ...documentRoutes, ...calendarRoutes, ...profileRoutes],
     },
     ...authRoutes,
     {
@@ -40,8 +38,28 @@ const router = createRouter({
 })
 
 router.afterEach((to, _from, failure) => {
+  try {
+    useLayoutStore().setRouteLoading(false)
+  } catch {
+    // Store may not be active during isolated router unit tests
+  }
   if (failure) {
     return
+  }
+
+  // Close transient overlays/dialogs on navigation (including browser Back)
+  try {
+    const feedbackStore = useFeedbackStore()
+    if (feedbackStore.confirmDialog.visible) {
+      feedbackStore.resolveConfirm(false)
+    }
+    const notificationStore = useNotificationStore()
+    if (notificationStore.modal?.visible) {
+      notificationStore.closeModal()
+    }
+    useLayoutStore().closeMobileMenu()
+  } catch {
+    // Store may not be active during isolated router unit tests
   }
 
   if (typeof document !== 'undefined') {
@@ -59,13 +77,31 @@ router.afterEach((to, _from, failure) => {
 
 router.beforeEach(async (to, _from, next) => {
   try {
+    useLayoutStore().setRouteLoading(true)
+  } catch {
+    // Ignore when Pinia is not mounted
+  }
+  try {
     const authResult = await authGuard(to)
     if (authResult !== true) {
       return next(authResult)
     }
     return next()
   } catch {
+    try {
+      useLayoutStore().setRouteLoading(false)
+    } catch {
+      // Ignore
+    }
     return next(false)
+  }
+})
+
+router.onError(() => {
+  try {
+    useLayoutStore().setRouteLoading(false)
+  } catch {
+    // Ignore
   }
 })
 

@@ -1,6 +1,7 @@
 """SQLAlchemy implementation of NotificationRepositoryInterface."""
 
-from typing import Any, Dict, List, Optional
+from datetime import datetime
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from sqlalchemy import and_, case, desc, func, or_
 from sqlalchemy.orm import Query, Session
@@ -36,6 +37,7 @@ class NotificationRepository(BaseRepository[Notification], NotificationRepositor
         event_status: Optional[NotificationEventStatus],
         respond_status: Optional[NotificationRespondStatus],
         general_status: Optional[NotificationGeneralStatus],
+        commit: bool = True,
     ) -> Notification:
         scheduled_at = (
             to_utc(notification.scheduled_at) if notification.scheduled_at is not None else None
@@ -51,7 +53,62 @@ class NotificationRepository(BaseRepository[Notification], NotificationRepositor
             respond_status=respond_status,
             general_status=general_status,
         )
-        return self.add(db_notification, commit=True)
+        return self.add(db_notification, commit=commit)
+
+    def get_existing_event_notification_pairs(
+        self, event_ids: Sequence[int]
+    ) -> Set[Tuple[int, int]]:
+        if not event_ids:
+            return set()
+        rows = (
+            self.db.query(Notification.user_id, Notification.event_id)
+            .filter(
+                Notification.notification_type == NotificationType.EVENT,
+                Notification.event_id.in_(list(set(event_ids))),
+            )
+            .all()
+        )
+        return {(int(uid), int(eid)) for uid, eid in rows if eid is not None}
+
+    _UPDATABLE_FIELDS = frozenset(
+        {
+            "title",
+            "message",
+            "scheduled_at",
+            "event_status",
+            "respond_status",
+            "general_status",
+        }
+    )
+    _ALLOWED_STATUS_FIELDS = {
+        "event_status": Notification.event_status,
+        "respond_status": Notification.respond_status,
+        "general_status": Notification.general_status,
+    }
+
+    def mark_due_scheduled_general_sent(
+        self, now: datetime, *, commit: bool = False
+    ) -> int:
+        now_utc = to_utc(now)
+        updated = (
+            self.db.query(Notification)
+            .filter(
+                Notification.notification_type == NotificationType.GENERAL,
+                Notification.general_status == NotificationGeneralStatus.PENDING,
+                Notification.scheduled_at.isnot(None),
+                Notification.scheduled_at <= now_utc,
+            )
+            .update(
+                {
+                    Notification.general_status: NotificationGeneralStatus.SENT,
+                    Notification.updated_at: now_utc,
+                },
+                synchronize_session=False,
+            )
+        )
+        if commit:
+            self.db.commit()
+        return int(updated)
 
     def list_by_user(
         self,
@@ -78,7 +135,8 @@ class NotificationRepository(BaseRepository[Notification], NotificationRepositor
         if "scheduled_at" in update_data and update_data["scheduled_at"] is not None:
             update_data["scheduled_at"] = to_utc(update_data["scheduled_at"])
         for field, value in update_data.items():
-            setattr(notification, field, value)
+            if field in self._UPDATABLE_FIELDS:
+                setattr(notification, field, value)
         notification.updated_at = utc_now()
         self.db.commit()
         self.db.refresh(notification)
@@ -96,6 +154,21 @@ class NotificationRepository(BaseRepository[Notification], NotificationRepositor
             .update(
                 {
                     Notification.event_status: NotificationEventStatus.READ,
+                    Notification.updated_at: now,
+                },
+                synchronize_session=False,
+            )
+        )
+        respond_updated = (
+            self.db.query(Notification)
+            .filter(
+                Notification.user_id == user_id,
+                Notification.notification_type == NotificationType.RESPOND,
+                Notification.respond_status == NotificationRespondStatus.PENDING_RESPONSE,
+            )
+            .update(
+                {
+                    Notification.respond_status: NotificationRespondStatus.RESPONDED,
                     Notification.updated_at: now,
                 },
                 synchronize_session=False,
@@ -119,7 +192,7 @@ class NotificationRepository(BaseRepository[Notification], NotificationRepositor
             )
         )
         self.db.commit()
-        return int(event_updated + general_updated)
+        return int(event_updated + respond_updated + general_updated)
 
     def update_status_by_message(
         self,
@@ -130,43 +203,60 @@ class NotificationRepository(BaseRepository[Notification], NotificationRepositor
         status_field: str,
         status_value: Any,
     ) -> List[Notification]:
-        notifications = (
-            self.db.query(Notification)
-            .filter(
-                and_(
-                    Notification.user_id == user_id,
-                    Notification.message == message,
-                    Notification.notification_type == notification_type,
-                )
-            )
-            .all()
-        )
-        if not notifications:
-            return []
+        status_column = self._ALLOWED_STATUS_FIELDS.get(status_field)
+        if status_column is None:
+            raise ValueError(f"Unsupported notification status field: {status_field}")
 
+        condition = and_(
+            Notification.user_id == user_id,
+            Notification.message == message,
+            Notification.notification_type == notification_type,
+        )
         now = utc_now()
-        for item in notifications:
-            setattr(item, status_field, status_value)
-            item.updated_at = now
+        updated = (
+            self.db.query(Notification)
+            .filter(condition)
+            .update(
+                {status_column: status_value, Notification.updated_at: now},
+                synchronize_session=False,
+            )
+        )
+        if not updated:
+            return []
         self.db.commit()
-        return notifications
+        return self.db.query(Notification).filter(condition).all()
 
     def get_stats(self, user_id: int) -> Dict[str, Any]:
-        rows = (
-            self.db.query(Notification.notification_type, func.count(Notification.id))
-            .filter(Notification.user_id == user_id)
-            .group_by(Notification.notification_type)
-            .all()
-        )
-        by_type = {ntype.value: 0 for ntype in NotificationType}
-        total = 0
-        for ntype, count in rows:
-            key = ntype.value if hasattr(ntype, "value") else str(ntype)
-            by_type[key] = count
-            total += count
-
         summary = (
             self.db.query(
+                func.count(Notification.id).label("total"),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (Notification.notification_type == NotificationType.EVENT, 1),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ).label("type_event_count"),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (Notification.notification_type == NotificationType.RESPOND, 1),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ).label("type_respond_count"),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (Notification.notification_type == NotificationType.GENERAL, 1),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ).label("type_general_count"),
                 func.coalesce(
                     func.sum(
                         case(
@@ -254,6 +344,11 @@ class NotificationRepository(BaseRepository[Notification], NotificationRepositor
             .one()
         )
 
+        by_type = {
+            NotificationType.EVENT.value: int(summary.type_event_count or 0),
+            NotificationType.RESPOND.value: int(summary.type_respond_count or 0),
+            NotificationType.GENERAL.value: int(summary.type_general_count or 0),
+        }
         event_unread = int(summary.event_unread_count or 0)
         event_read = int(summary.event_read_count or 0)
         responded = int(summary.responded_count or 0)
@@ -261,7 +356,7 @@ class NotificationRepository(BaseRepository[Notification], NotificationRepositor
         general_unread = int(summary.general_unread_count or 0)
 
         return {
-            "total": total,
+            "total": int(summary.total or 0),
             "by_type": by_type,
             "unread_count": event_unread + pending_respond + general_unread,
             "responded_count": responded,

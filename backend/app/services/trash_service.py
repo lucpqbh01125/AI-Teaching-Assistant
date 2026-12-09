@@ -1,10 +1,9 @@
 """Trash bulk permanent deletion and empty-trash logic with recursive file cleanup."""
 
 import logging
-from collections import defaultdict, deque
 from typing import Any, Dict, List, Set
 
-from core.constants import TrashItemType
+from core.constants import TRASH_EMPTY_BATCH_SIZE, TrashItemType
 from repositories.interfaces.document_repository_interface import DocumentRepositoryInterface
 from repositories.interfaces.folder_repository_interface import FolderRepositoryInterface
 from schemas.trash import (
@@ -16,6 +15,7 @@ from schemas.trash import (
 from services.interfaces.trash_service_interface import TrashServiceInterface
 from utils.datetime_utils import utc_now
 from utils.file_handler import delete_file
+from utils.folder_tree import expand_descendant_folder_ids
 
 logger = logging.getLogger(__name__)
 
@@ -29,28 +29,6 @@ class TrashService(TrashServiceInterface):
         self._document_repo = document_repo
         self._folder_repo = folder_repo
 
-    def _expand_descendant_folder_ids(
-        self, root_ids: Set[int], owner_id: int
-    ) -> Set[int]:
-        if not root_ids:
-            return set()
-        all_folders = self._folder_repo.list_all_by_owner(owner_id)
-        children_map: Dict[int | None, List[int]] = defaultdict(list)
-        for f in all_folders:
-            children_map[f.parent_id].append(f.id)
-
-        expanded: Set[int] = set()
-        queue = deque(root_ids)
-        while queue:
-            fid = queue.popleft()
-            if fid in expanded:
-                continue
-            expanded.add(fid)
-            for child_id in children_map.get(fid, []):
-                if child_id not in expanded:
-                    queue.append(child_id)
-        return expanded
-
     def bulk_hard_delete_trash_items(
         self,
         owner_id: int,
@@ -58,8 +36,8 @@ class TrashService(TrashServiceInterface):
     ) -> BulkHardDeleteResponse:
         """
         Permanently delete documents and folders from trash in a single DB transaction.
-        Collects all nested descendant files BEFORE ORM deletion and removes physical files
-        only after DB commit succeeds.
+        Uses cycle-safe bulk SQL deletes (no N+1 ORM cascade queries) and removes physical
+        files only after DB commit succeeds.
         """
         # Deduplicate requested items up front so counts remain exact
         unique_items = []
@@ -70,19 +48,17 @@ class TrashService(TrashServiceInterface):
                 seen_keys.add(key)
                 unique_items.append(item)
 
-        doc_ids = [
-            item.id for item in unique_items if item.type == TrashItemType.DOCUMENT.value
-        ]
-        folder_ids = [
-            item.id for item in unique_items if item.type == TrashItemType.FOLDER.value
-        ]
+        doc_ids = [item.id for item in unique_items if item.type == TrashItemType.DOCUMENT]
+        folder_ids = [item.id for item in unique_items if item.type == TrashItemType.FOLDER]
 
         found_docs = self._document_repo.get_trash_by_ids(doc_ids, owner_id)
         found_folders = self._folder_repo.get_trash_by_ids(folder_ids, owner_id)
 
-        # Expand all descendant folders BEFORE deleting anything so cascade won't hide files
-        expanded_folder_ids = self._expand_descendant_folder_ids(
-            set(found_folders.keys()), owner_id
+        all_owner_folders = (
+            self._folder_repo.list_all_by_owner(owner_id) if found_folders else []
+        )
+        expanded_folder_ids = expand_descendant_folder_ids(
+            found_folders.keys(), all_owner_folders
         )
 
         file_paths_to_remove: List[str] = []
@@ -96,21 +72,16 @@ class TrashService(TrashServiceInterface):
 
         deleted_items: List[DeletedItemInfo] = []
         failed_items: List[FailedItemInfo] = []
-
-        # Determine which found folders are covered by an ancestor folder also in found_folders
-        covered_child_folders: Set[int] = set()
-        for fid, folder in found_folders.items():
-            if folder.parent_id in expanded_folder_ids:
-                covered_child_folders.add(fid)
+        standalone_doc_ids_to_delete: List[int] = []
 
         for item in unique_items:
-            if item.type == TrashItemType.DOCUMENT.value:
+            if item.type == TrashItemType.DOCUMENT:
                 doc = found_docs.get(item.id)
                 if doc is None:
                     failed_items.append(
                         FailedItemInfo(
                             id=item.id,
-                            type=item.type,
+                            type=item.type.value,
                             reason="Document not found in trash or access denied",
                         )
                     )
@@ -120,22 +91,21 @@ class TrashService(TrashServiceInterface):
                 deleted_items.append(
                     DeletedItemInfo(
                         id=doc.id,
-                        type="document",
+                        type=TrashItemType.DOCUMENT,
                         name=doc.original_name,
                         deleted_at=doc.deleted_at or utc_now(),
                     )
                 )
-                # Skip explicit ORM delete if parent folder is already being deleted via cascade
                 if doc.folder_id not in expanded_folder_ids:
-                    self._document_repo.delete(doc, commit=False)
+                    standalone_doc_ids_to_delete.append(doc.id)
 
-            elif item.type == TrashItemType.FOLDER.value:
+            elif item.type == TrashItemType.FOLDER:
                 folder = found_folders.get(item.id)
                 if folder is None:
                     failed_items.append(
                         FailedItemInfo(
                             id=item.id,
-                            type=item.type,
+                            type=item.type.value,
                             reason="Folder not found in trash or access denied",
                         )
                     )
@@ -143,15 +113,25 @@ class TrashService(TrashServiceInterface):
                 deleted_items.append(
                     DeletedItemInfo(
                         id=folder.id,
-                        type="folder",
+                        type=TrashItemType.FOLDER,
                         name=folder.name,
                         deleted_at=folder.deleted_at or utc_now(),
                     )
                 )
-                if folder.id not in covered_child_folders:
-                    self._folder_repo.delete(folder, commit=False)
 
         if deleted_items:
+            if expanded_folder_ids:
+                self._document_repo.bulk_hard_delete_by_folder_ids(
+                    list(expanded_folder_ids), owner_id=owner_id, commit=False
+                )
+            if standalone_doc_ids_to_delete:
+                self._document_repo.bulk_hard_delete_by_ids(
+                    standalone_doc_ids_to_delete, owner_id=owner_id, commit=False
+                )
+            if expanded_folder_ids:
+                self._folder_repo.bulk_hard_delete_by_ids(
+                    list(expanded_folder_ids), owner_id=owner_id, commit=False
+                )
             self._document_repo.commit()
             for path in set(file_paths_to_remove):
                 delete_file(path)
@@ -178,38 +158,72 @@ class TrashService(TrashServiceInterface):
         )
 
     def empty_trash(self, owner_id: int) -> Dict[str, Any]:
-        """Permanently delete every trashed folder and document owned by owner_id."""
-        trashed_folders = self._folder_repo.list_trash_by_owner(owner_id, skip=0, limit=10_000)
-        trashed_docs = self._document_repo.list_trash_by_owner(owner_id, skip=0, limit=10_000)
+        """Permanently delete every trashed folder and document owned by owner_id in bounded batches."""
+        deleted_folder_ids: Set[int] = set()
+        deleted_doc_ids: Set[int] = set()
+        all_owner_folders = self._folder_repo.list_all_by_owner(owner_id)
 
-        trashed_folder_ids = {f.id for f in trashed_folders}
-        expanded_folder_ids = self._expand_descendant_folder_ids(trashed_folder_ids, owner_id)
-
-        file_paths = [d.file_path for d in trashed_docs if d.file_path]
-        if expanded_folder_ids:
-            nested_docs = self._document_repo.list_in_folders(
-                list(expanded_folder_ids), owner_id=owner_id
+        while True:
+            trashed_folders = self._folder_repo.list_trash_by_owner(
+                owner_id, skip=0, limit=TRASH_EMPTY_BATCH_SIZE
             )
-            file_paths.extend(d.file_path for d in nested_docs if d.file_path)
+            trashed_docs = self._document_repo.list_trash_by_owner(
+                owner_id, skip=0, limit=TRASH_EMPTY_BATCH_SIZE
+            )
+            if not trashed_folders and not trashed_docs:
+                break
 
-        # Delete top-level trashed folders (ORM cascade removes nested children)
-        for folder in trashed_folders:
-            if folder.parent_id not in expanded_folder_ids:
-                self._folder_repo.delete(folder, commit=False)
+            trashed_folder_ids = {f.id for f in trashed_folders}
+            expanded_folder_ids = expand_descendant_folder_ids(
+                trashed_folder_ids, all_owner_folders
+            )
 
-        # Delete standalone trashed docs not inside a trashed folder
-        for doc in trashed_docs:
-            if doc.folder_id not in expanded_folder_ids:
-                self._document_repo.delete(doc, commit=False)
+            batch_paths: List[str] = [d.file_path for d in trashed_docs if d.file_path]
+            nested_docs = []
+            if expanded_folder_ids:
+                nested_docs = self._document_repo.list_in_folders(
+                    list(expanded_folder_ids), owner_id=owner_id
+                )
+                batch_paths.extend(d.file_path for d in nested_docs if d.file_path)
 
-        if trashed_folders or trashed_docs:
+            standalone_doc_ids = [
+                doc.id for doc in trashed_docs if doc.folder_id not in expanded_folder_ids
+            ]
+
+            deleted_count = 0
+            if expanded_folder_ids:
+                deleted_count += self._document_repo.bulk_hard_delete_by_folder_ids(
+                    list(expanded_folder_ids), owner_id=owner_id, commit=False
+                )
+            if standalone_doc_ids:
+                deleted_count += self._document_repo.bulk_hard_delete_by_ids(
+                    standalone_doc_ids, owner_id=owner_id, commit=False
+                )
+            if expanded_folder_ids:
+                deleted_count += self._folder_repo.bulk_hard_delete_by_ids(
+                    list(expanded_folder_ids), owner_id=owner_id, commit=False
+                )
+
+            if deleted_count == 0:
+                break
+
             self._document_repo.commit()
-            for path in set(file_paths):
+            # Clean up disk files immediately after each committed batch so mid-run failures
+            # cannot orphan files from already-committed batches.
+            for path in set(batch_paths):
                 delete_file(path)
+
+            deleted_folder_ids.update(expanded_folder_ids)
+            deleted_doc_ids.update(d.id for d in trashed_docs)
+            deleted_doc_ids.update(d.id for d in nested_docs)
+            if expanded_folder_ids:
+                all_owner_folders = [
+                    f for f in all_owner_folders if f.id not in expanded_folder_ids
+                ]
 
         return {
             "message": "Trash emptied successfully",
-            "deleted_folders": len(trashed_folders),
-            "deleted_documents": len(trashed_docs),
+            "deleted_folders": len(deleted_folder_ids),
+            "deleted_documents": len(deleted_doc_ids),
             "emptied_at": utc_now().isoformat(),
         }

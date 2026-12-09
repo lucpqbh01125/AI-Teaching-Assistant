@@ -5,7 +5,6 @@
     :persistent="persistent"
     :closable="!loading"
     @update:model-value="onVisibilityChange"
-    @close="handleCancel"
   >
     <div class="v-confirm-row">
       <div class="v-confirm-badge" :class="`v-confirm-badge--${resolvedTone}`">
@@ -24,6 +23,7 @@
         icon-only
         :icon="APP_ICONS.CLOSE"
         :aria-label="t('common.close')"
+        :title="t('common.close')"
         class="v-confirm-close"
         @click="handleCancel"
       />
@@ -113,7 +113,7 @@ const resolvedTone = computed(() => {
 })
 
 const confirmButtonVariant = computed(() =>
-  resolvedTone.value === 'danger' ? 'danger' : 'primary'
+  resolvedTone.value === 'danger' ? 'danger' : 'primary',
 )
 
 const resolvedIcon = computed(() => {
@@ -198,6 +198,7 @@ const handleConfirm = () => {
   color: var(--color-slate-900);
   line-height: 1.3;
   letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
 }
 
 .v-confirm-message {
@@ -205,6 +206,7 @@ const handleConfirm = () => {
   font-size: 0.9286rem;
   color: var(--color-slate-600);
   line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 
 .v-confirm-close {

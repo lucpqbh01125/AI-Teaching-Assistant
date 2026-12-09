@@ -45,12 +45,12 @@
 </template>
 
 <script setup>
-import { reactive, ref, computed, watch, nextTick } from 'vue'
+import { reactive, ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { APP_ICONS, ROUTES } from '@/constants'
 import { useAuthStore } from '@/stores'
-import { extractApiErrorMessage } from '@/utils/error'
+import { extractApiErrorMessage, isCanceledError } from '@/utils/error'
 import VButton from '@/views/components/VButton/VButton.vue'
 import VInput from '@/views/components/VInput/VInput.vue'
 
@@ -73,24 +73,27 @@ const form = reactive({
 const loading = ref(false)
 const error = ref('')
 const triedSubmit = ref(false)
+let isUnmounted = false
+
+onBeforeUnmount(() => {
+  isUnmounted = true
+})
 
 const emailPlaceholder = computed(() =>
-  !form.email && triedSubmit.value
-    ? t('auth.enterEmailPlaceholder')
-    : t('auth.emailPlaceholder')
+  !form.email && triedSubmit.value ? t('auth.enterEmailPlaceholder') : t('auth.emailPlaceholder'),
 )
 const passwordPlaceholder = computed(() =>
   !form.password && triedSubmit.value
     ? t('auth.enterPasswordPlaceholder')
-    : t('auth.passwordPlaceholder')
+    : t('auth.passwordPlaceholder'),
 )
 
 const displayedEmailError = computed(() =>
-  !form.email.trim() && triedSubmit.value ? t('auth.enterEmailPlaceholder') : ''
+  !form.email.trim() && triedSubmit.value ? t('auth.enterEmailPlaceholder') : '',
 )
 
 const displayedPasswordError = computed(() =>
-  !form.password && triedSubmit.value ? t('auth.enterPasswordPlaceholder') : ''
+  !form.password && triedSubmit.value ? t('auth.enterPasswordPlaceholder') : '',
 )
 
 watch(
@@ -102,7 +105,7 @@ watch(
     await nextTick()
     emailInputRef.value?.focus()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const handleLogin = async () => {
@@ -121,11 +124,16 @@ const handleLogin = async () => {
       username: form.email.trim(),
       password: form.password,
     })
+    if (isUnmounted) return
     await router.push({ path: ROUTES.DASHBOARD })
   } catch (err) {
-    error.value = extractApiErrorMessage(err, t('auth.validation.invalidCredentials'))
+    if (!isCanceledError(err) && !isUnmounted) {
+      error.value = extractApiErrorMessage(err, t('auth.validation.invalidCredentials'))
+    }
   } finally {
-    loading.value = false
+    if (!isUnmounted) {
+      loading.value = false
+    }
   }
 }
 </script>

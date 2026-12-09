@@ -1,14 +1,17 @@
 <script setup>
-import { computed, watch } from 'vue'
+import { computed, defineAsyncComponent, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useBreadcrumb, useResponsive } from '@/composables'
 import { useNotificationManager, useNotificationPoller } from '@/modules/Notification'
 import { useLayoutStore } from '@/stores'
-import ChatBox from '@/views/sections/ChatBox/index.vue'
+import RouteErrorBoundary from '@/views/components/RouteErrorBoundary/RouteErrorBoundary.vue'
 import Header from '@/views/sections/Layout/Header.vue'
 import MobileBottomNav from '@/views/sections/Layout/MobileBottomNav.vue'
 import NotificationModalHost from '@/views/sections/Layout/NotificationModalHost.vue'
 import Sidebar from '@/views/sections/Layout/Sidebar.vue'
+
+// Lazy-load ChatBox so marked + DOMPurify stay out of the main dashboard bundle
+const ChatBox = defineAsyncComponent(() => import('@/views/sections/ChatBox/index.vue'))
 
 const route = useRoute()
 const layoutStore = useLayoutStore()
@@ -22,7 +25,7 @@ watch(
   () => route.path,
   () => {
     clearDynamicBreadcrumbs()
-  }
+  },
 )
 
 const isFixedHeight = computed(() => route.meta?.layoutClass === 'calendar-layout')
@@ -40,13 +43,18 @@ const shellClasses = computed(() => [
     <Sidebar />
 
     <div class="app-main-column">
+      <div
+        v-if="layoutStore.isRouteLoading"
+        class="app-route-progress"
+        role="progressbar"
+        aria-label="Loading page"
+      />
       <Header />
 
-      <div
-        class="app-content-scroll"
-        :class="{ 'app-content-scroll--fixed': isFixedHeight }"
-      >
-        <router-view />
+      <div class="app-content-scroll" :class="{ 'app-content-scroll--fixed': isFixedHeight }">
+        <RouteErrorBoundary>
+          <router-view />
+        </RouteErrorBoundary>
       </div>
     </div>
 
@@ -68,6 +76,7 @@ const shellClasses = computed(() => [
 }
 
 .app-main-column {
+  position: relative;
   flex: 1;
   min-width: 0;
   width: 100%;
@@ -75,6 +84,26 @@ const shellClasses = computed(() => [
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.app-route-progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 300;
+  background: linear-gradient(90deg, transparent, var(--color-primary, #1f4e79), transparent);
+  animation: route-progress-slide 1.1s ease-in-out infinite;
+}
+
+@keyframes route-progress-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
 }
 
 .app-content-scroll {

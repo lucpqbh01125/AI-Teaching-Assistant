@@ -15,7 +15,15 @@ export function handleCommonError(error) {
   const message = extractApiErrorMessage(error, translate('errors.unexpected'))
 
   if (!error?.response) {
-    ToastService.error(translate('errors.network'))
+    if (error?.code === 'ECONNABORTED') {
+      ToastService.error(translate('errors.timeout'))
+      return
+    }
+    if (error?.isAxiosError) {
+      ToastService.error(translate('errors.network'))
+      return
+    }
+    ToastService.error(message || translate('errors.unexpected'))
     return
   }
 

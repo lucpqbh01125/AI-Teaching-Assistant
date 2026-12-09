@@ -117,6 +117,7 @@ const { t } = useI18n()
   font-size: 1rem;
   font-weight: 700;
   color: var(--color-slate-900);
+  overflow-wrap: anywhere;
 }
 
 .event-item-modal__meta {
@@ -140,5 +141,6 @@ const { t } = useI18n()
   font-size: 0.8929rem;
   color: var(--color-slate-600);
   line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 </style>

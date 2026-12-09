@@ -72,6 +72,7 @@ export const APP_ICONS = Object.freeze({
   REPORT: 'report',
   ALERT: 'error_outline',
   LOADING: 'progress_activity',
+  REFRESH: 'refresh',
   GRID_VIEW: 'grid_view',
   LIST_VIEW: 'view_list',
   CLOUD_UPLOAD: 'cloud_upload',

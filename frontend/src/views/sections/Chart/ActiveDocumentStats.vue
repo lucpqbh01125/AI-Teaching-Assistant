@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <section class="stats-panel">
     <div class="stats-header">
       <h3 class="stats-title">{{ t('chart.activeDocument') }}</h3>
@@ -7,8 +7,21 @@
       </p>
     </div>
 
+    <VLoadingState v-if="loading" :message="t('chart.loadingDocuments')" />
+
     <VNoData
-      v-if="!documentStats.total"
+      v-else-if="error"
+      variant="documents"
+      compact
+      :title="t('errors.unexpected')"
+      :description="error"
+      :action-label="t('common.retry')"
+      :action-icon="APP_ICONS.REFRESH"
+      @action="$emit('retry')"
+    />
+
+    <VNoData
+      v-else-if="!documentStats.total"
       variant="documents"
       compact
       :action-label="t('dashboard.heroQuickUpload')"
@@ -39,39 +52,30 @@
         <div class="stat-row">
           <div class="stat-row__head">
             <span class="stat-label">{{ t('chart.upload') }}</span>
-            <span class="stat-value">{{ documentStats.uploadPercentage }}%</span>
+            <span class="stat-value">{{ clampedUpload }}%</span>
           </div>
           <div class="stat-bar">
-            <div
-              class="stat-progress upload"
-              :style="{ width: `${documentStats.uploadPercentage}%` }"
-            />
+            <div class="stat-progress upload" :style="{ width: `${clampedUpload}%` }" />
           </div>
         </div>
 
         <div class="stat-row">
           <div class="stat-row__head">
             <span class="stat-label">{{ t('chart.ready') }}</span>
-            <span class="stat-value">{{ documentStats.readyPercentage }}%</span>
+            <span class="stat-value">{{ clampedReady }}%</span>
           </div>
           <div class="stat-bar">
-            <div
-              class="stat-progress ready"
-              :style="{ width: `${documentStats.readyPercentage}%` }"
-            />
+            <div class="stat-progress ready" :style="{ width: `${clampedReady}%` }" />
           </div>
         </div>
 
         <div class="stat-row">
           <div class="stat-row__head">
             <span class="stat-label">{{ t('chart.delete') }}</span>
-            <span class="stat-value">{{ documentStats.deletePercentage }}%</span>
+            <span class="stat-value">{{ clampedDelete }}%</span>
           </div>
           <div class="stat-bar">
-            <div
-              class="stat-progress delete"
-              :style="{ width: `${documentStats.deletePercentage}%` }"
-            />
+            <div class="stat-progress delete" :style="{ width: `${clampedDelete}%` }" />
           </div>
         </div>
       </div>
@@ -83,6 +87,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { APP_ICONS, ROUTES } from '@/constants'
+import VLoadingState from '@/views/components/VLoadingState/VLoadingState.vue'
 import VNoData from '@/views/components/VNoData/VNoData.vue'
 
 const CIRCUMFERENCE = 2 * Math.PI * 46
@@ -92,16 +97,29 @@ const props = defineProps({
     type: Object,
     required: true,
   },
+  loading: {
+    type: Boolean,
+    default: false,
+  },
+  error: {
+    type: String,
+    default: '',
+  },
 })
+
+defineEmits(['retry'])
 
 const { t } = useI18n()
 
-const clampedAverage = computed(() =>
-  Math.max(0, Math.min(100, Number(props.documentStats?.averagePercentage) || 0))
-)
+const clampPercent = (val) => Math.max(0, Math.min(100, Number(val ?? 0) || 0))
+
+const clampedAverage = computed(() => clampPercent(props.documentStats?.averagePercentage))
+const clampedUpload = computed(() => clampPercent(props.documentStats?.uploadPercentage))
+const clampedReady = computed(() => clampPercent(props.documentStats?.readyPercentage))
+const clampedDelete = computed(() => clampPercent(props.documentStats?.deletePercentage))
 
 const strokeDashoffset = computed(
-  () => CIRCUMFERENCE - (clampedAverage.value / 100) * CIRCUMFERENCE
+  () => CIRCUMFERENCE - (clampedAverage.value / 100) * CIRCUMFERENCE,
 )
 </script>
 

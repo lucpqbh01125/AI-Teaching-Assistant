@@ -45,7 +45,7 @@ defineProps({
   inset: 0;
   background: var(--color-surface-alpha-92);
   backdrop-filter: blur(0.2857rem);
-  z-index: 1000;
+  z-index: var(--z-loading-overlay, 1000);
   padding: 0;
 }
 

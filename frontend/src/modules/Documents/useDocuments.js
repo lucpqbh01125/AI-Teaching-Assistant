@@ -8,10 +8,12 @@ import {
   DOCUMENT_UI_LIMITS,
 } from '@/constants'
 import { formatDate } from '@/utils/date'
-import { isCanceledError } from '@/utils/error'
+import { extractApiErrorMessage, isCanceledError } from '@/utils/error'
 import { formatFileSize, getFileType, truncateFileName } from '@/utils/file'
 import { buildListParams, normalizeListResponse } from '@/utils/list'
 import { logger } from '@/utils/logger'
+import { parseToDate } from '@/utils/timezone'
+import { translate } from '@/plugins/i18n'
 import {
   mapDocumentItem,
   mapDocumentToGridItem,
@@ -46,7 +48,7 @@ const FILTER_MAP = Object.freeze({
  * Orchestrator composable for Documents workspace (SRP).
  * Coordinates listing/filtering state with focused document & folder action composables.
  */
-export function useDocuments() {
+export function useDocuments({ autoFetch = true } = {}) {
   const documents = ref([])
   const foldersList = ref([])
   const selectedFolderId = ref(null)
@@ -54,7 +56,9 @@ export function useDocuments() {
   const searchQuery = ref('')
   const sortBy = ref(DOCUMENT_SORT_OPTIONS.DATE_DESC)
   const processing = ref(false)
+  const processingItemKeys = ref(new Set())
   const loading = ref(false)
+  const fetchError = ref('')
 
   const fileInput = ref(null)
   const folderFileInput = ref(null)
@@ -64,10 +68,12 @@ export function useDocuments() {
   const fetchDocumentsByFolder = async (folderId = selectedFolderId.value) => {
     const signal = newSignal()
     loading.value = true
+    fetchError.value = ''
 
     try {
       const backendSort = SORT_MAP[sortBy.value] || DOCUMENT_SORT_OPTIONS.DATE_DESC
-      const backendFilter = FILTER_MAP[selectedType.value] || selectedType.value.toLowerCase()
+      const safeType = String(selectedType.value ?? 'all')
+      const backendFilter = FILTER_MAP[safeType] || safeType.toLowerCase()
 
       const contentsParams = buildListParams({
         folder_id: folderId,
@@ -84,14 +90,33 @@ export function useDocuments() {
               filter_by: DOCUMENT_FILTER_OPTIONS.FOLDER,
               sort_by: DOCUMENT_SORT_OPTIONS.DATE_DESC,
             }),
-            { signal, silentError: true }
-          )
+            { signal, silentError: true },
+          ),
         )
       }
 
-      const [contentsRaw, rootFoldersRaw] = await Promise.all(requests)
-      const contentsRes = normalizeListResponse(contentsRaw)
-      const rootFoldersRes = rootFoldersRaw ? normalizeListResponse(rootFoldersRaw) : null
+      const settled = await Promise.allSettled(requests)
+      if (signal.aborted) return
+
+      const contentsOutcome = settled[0]
+      if (contentsOutcome.status !== 'fulfilled') {
+        throw contentsOutcome.reason
+      }
+      const contentsRes = normalizeListResponse(contentsOutcome.value)
+
+      let rootFoldersRes = null
+      if (settled.length > 1) {
+        const rootOutcome = settled[1]
+        if (rootOutcome.status === 'fulfilled') {
+          try {
+            rootFoldersRes = normalizeListResponse(rootOutcome.value)
+          } catch (err) {
+            logger.warn('useDocuments', 'Invalid root folders response', err)
+          }
+        } else if (!isCanceledError(rootOutcome.reason)) {
+          logger.warn('useDocuments', 'Failed to refresh root folders list', rootOutcome.reason)
+        }
+      }
 
       if (rootFoldersRes) {
         foldersList.value = rootFoldersRes.items.map(mapFolderItem)
@@ -105,15 +130,17 @@ export function useDocuments() {
 
       const docsFromFolder = contentsRes.items.filter((item) => item.type === 'document')
       documents.value = docsFromFolder.map((doc) =>
-        mapDocumentItem(doc, { fromFolderContents: true })
+        mapDocumentItem(doc, { fromFolderContents: true }),
       )
     } catch (error) {
       if (!isCanceledError(error)) {
         logger.error('useDocuments', 'Failed to fetch folder contents', error)
-        documents.value = []
+        fetchError.value = extractApiErrorMessage(error, translate('errors.loadFailed'))
       }
     } finally {
-      loading.value = false
+      if (!signal.aborted) {
+        loading.value = false
+      }
     }
   }
 
@@ -123,6 +150,7 @@ export function useDocuments() {
     documents,
     selectedFolderId,
     processing,
+    processingItemKeys,
     fileInput,
     refreshCurrentFolder,
   })
@@ -131,6 +159,7 @@ export function useDocuments() {
     foldersList,
     selectedFolderId,
     processing,
+    processingItemKeys,
     folderFileInput,
     refreshCurrentFolder,
   })
@@ -148,8 +177,11 @@ export function useDocuments() {
 
   const topFolders = computed(() =>
     [...foldersList.value]
-      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-      .slice(0, DOCUMENT_UI_LIMITS.MAX_TOP_FOLDERS)
+      .sort(
+        (a, b) =>
+          (parseToDate(b.created_at)?.getTime() || 0) - (parseToDate(a.created_at)?.getTime() || 0),
+      )
+      .slice(0, DOCUMENT_UI_LIMITS.MAX_TOP_FOLDERS),
   )
 
   const recentFiles = computed(() => {
@@ -162,7 +194,10 @@ export function useDocuments() {
     }
 
     return list
-      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+      .sort(
+        (a, b) =>
+          (parseToDate(b.created_at)?.getTime() || 0) - (parseToDate(a.created_at)?.getTime() || 0),
+      )
       .slice(0, DOCUMENT_UI_LIMITS.MAX_RECENT_FILES)
       .map((doc) => ({
         ...doc,
@@ -174,7 +209,7 @@ export function useDocuments() {
   })
 
   const totalStorageBytes = computed(() =>
-    documents.value.reduce((acc, doc) => acc + (Number(doc.file_size ?? doc.size) || 0), 0)
+    documents.value.reduce((acc, doc) => acc + (Number(doc.file_size ?? doc.size) || 0), 0),
   )
 
   const totalStorageFormatted = computed(() => formatFileSize(totalStorageBytes.value))
@@ -194,16 +229,24 @@ export function useDocuments() {
       result = documents.value.map(mapDocumentToGridItem)
     }
 
-    const q = searchQuery.value.trim().toLowerCase()
+    const q = String(searchQuery.value ?? '')
+      .trim()
+      .toLowerCase()
     if (q) {
-      result = result.filter((item) => (item.displayName || item.name || '').toLowerCase().includes(q))
+      result = result.filter((item) =>
+        String(item.displayName || item.name || '')
+          .toLowerCase()
+          .includes(q),
+      )
     }
 
     return result
   })
 
   onMounted(() => {
-    refreshCurrentFolder()
+    if (autoFetch) {
+      refreshCurrentFolder()
+    }
     window.addEventListener(APP_DOM_EVENTS.DOCUMENT_RESTORED, refreshCurrentFolder)
   })
 
@@ -221,7 +264,10 @@ export function useDocuments() {
     searchQuery,
     sortBy,
     processing,
+    processingItemKeys,
     loading,
+    fetchError,
+    refreshCurrentFolder,
     totalStorageBytes,
     totalStorageFormatted,
     fileInput,

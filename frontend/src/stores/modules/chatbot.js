@@ -8,13 +8,17 @@ import { CHAT_ROLE, createLocalMessage, normalizeChatMessage } from '@/modules/C
 import { translate } from '@/plugins/i18n'
 import ToastService from '@/services/toast.service'
 import { extractApiErrorMessage, isCanceledError } from '@/utils/error'
+import { createInvalidResponseError } from '@/utils/list'
 import { logger } from '@/utils/logger'
 
 export const useChatbotStore = defineStore('chatbot', () => {
   const isOpen = ref(false)
   const isTyping = ref(false)
+  const isClearing = ref(false)
   const hasLoadedHistory = ref(false)
   const openedAt = ref(0)
+  let sendAbortController = null
+  let sessionEpoch = 0
 
   const historyList = useListQuery({
     fetcher: (params, options) => ChatbotApi.getHistory(params, options),
@@ -77,6 +81,11 @@ export const useChatbotStore = defineStore('chatbot', () => {
       return
     }
 
+    const activeEpoch = sessionEpoch
+    sendAbortController?.abort()
+    sendAbortController = new AbortController()
+    const { signal } = sendAbortController
+
     const optimisticUserMsg = createLocalMessage({
       role: CHAT_ROLE.USER,
       content,
@@ -85,55 +94,79 @@ export const useChatbotStore = defineStore('chatbot', () => {
     isTyping.value = true
 
     try {
-      const res = await ChatbotApi.sendMessage({ content }, { silentError: true })
-      const savedUser = normalizeChatMessage(res?.user_message)
-      const savedAi = normalizeChatMessage(res?.assistant_message)
+      const res = await ChatbotApi.sendMessage({ content }, { signal, silentError: true })
+      if (signal.aborted || activeEpoch !== sessionEpoch) {
+        return
+      }
+      if (!res || typeof res !== 'object' || Array.isArray(res)) {
+        throw createInvalidResponseError('Invalid chatbot reply payload')
+      }
+      const savedUser = normalizeChatMessage(res.user_message)
+      const savedAi = normalizeChatMessage(res.assistant_message)
+      if (!savedAi) {
+        throw createInvalidResponseError('Missing assistant_message in chatbot reply')
+      }
 
       if (savedUser) {
-        const idx = messages.value.findIndex((m) => m.id === optimisticUserMsg.id)
+        const idx = messages.value.findIndex((m) => String(m.id) === String(optimisticUserMsg.id))
         if (idx !== -1) {
           messages.value[idx] = savedUser
         }
       }
 
-      if (savedAi) {
-        messages.value.push({
-          ...savedAi,
-          sources: Array.isArray(res?.sources) ? res.sources : [],
-        })
-      }
+      messages.value.push({
+        ...savedAi,
+        sources: Array.isArray(res.sources) ? res.sources : [],
+      })
     } catch (error) {
-      if (!isCanceledError(error)) {
+      if (!isCanceledError(error) && activeEpoch === sessionEpoch) {
         logger.error('chatbotStore', 'Failed to send chat message', error)
         const errorMessage = extractApiErrorMessage(error, translate('chatbot.connectError'))
-        messages.value.push(
-          createLocalMessage({
+        messages.value.push({
+          ...createLocalMessage({
             role: CHAT_ROLE.AI,
             content: errorMessage,
-          })
-        )
+          }),
+          isError: true,
+        })
       }
     } finally {
-      isTyping.value = false
+      if (activeEpoch === sessionEpoch) {
+        isTyping.value = false
+      }
     }
   }
 
   async function clearHistory() {
+    if (isClearing.value) return
+    const activeEpoch = sessionEpoch
+    isClearing.value = true
     try {
       await ChatbotApi.clearHistory({ silentError: true })
+      if (activeEpoch !== sessionEpoch) return
       messages.value = []
       ensureGreeting()
       ToastService.success(translate('chatbot.clearSuccess'))
     } catch (error) {
-      logger.error('chatbotStore', 'Failed to clear chat history', error)
-      ToastService.error(extractApiErrorMessage(error, translate('chatbot.clearFailed')))
+      if (!isCanceledError(error) && activeEpoch === sessionEpoch) {
+        logger.error('chatbotStore', 'Failed to clear chat history', error)
+        ToastService.error(extractApiErrorMessage(error, translate('chatbot.clearFailed')))
+      }
+    } finally {
+      if (activeEpoch === sessionEpoch) {
+        isClearing.value = false
+      }
     }
   }
 
   function reset() {
+    sessionEpoch += 1
+    sendAbortController?.abort()
+    sendAbortController = null
     historyList.reset()
     isOpen.value = false
     isTyping.value = false
+    isClearing.value = false
     hasLoadedHistory.value = false
     openedAt.value = 0
   }
@@ -143,6 +176,7 @@ export const useChatbotStore = defineStore('chatbot', () => {
     messages,
     isLoadingHistory,
     isTyping,
+    isClearing,
     hasLoadedHistory,
     openedAt,
     openChat,

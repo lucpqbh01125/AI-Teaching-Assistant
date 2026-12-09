@@ -20,7 +20,7 @@ export const authRoutes = [
     name: ROUTE_NAMES.LOGOUT,
     beforeEnter: () => {
       const authStore = useAuthStore()
-      authStore.clearSession()
+      authStore.logout()
       return { name: ROUTE_NAMES.AUTH }
     },
   },

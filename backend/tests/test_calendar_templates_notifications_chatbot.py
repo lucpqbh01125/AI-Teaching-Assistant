@@ -1,8 +1,9 @@
 """Calendar, Templates, Notifications, Stats, Chatbot RAG, Support, and Health tests."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 from tests.conftest import register_and_login
+from utils.datetime_utils import utc_now
 
 
 def test_health_endpoint_reports_connected_db(client):
@@ -14,7 +15,7 @@ def test_health_endpoint_reports_connected_db(client):
 
 def test_calendar_partial_update_and_templates_and_support(client):
     _, _, headers = register_and_login(client, email="teacher@example.com")
-    now = datetime.now(timezone.utc)
+    now = utc_now()
 
     ev = client.post(
         "/api/calendar/events",
@@ -82,7 +83,7 @@ def test_calendar_partial_update_and_templates_and_support(client):
 
 def test_notifications_stats_activity_chart_and_rag_chatbot(client):
     user, _, headers = register_and_login(client, email="rag@example.com")
-    now = datetime.now(timezone.utc)
+    now = utc_now()
 
     # Create GENERAL notification — event_status must remain None
     gen = client.post(

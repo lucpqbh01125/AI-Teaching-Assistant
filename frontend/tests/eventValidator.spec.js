@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildCalendarEventPayload, validateCalendarEvent } from '@/modules/Calendar/eventValidator'
+import { getCurrentDatetimeLocal } from '@/utils/timezone'
 
 const fakeT = (key) => key
 
@@ -14,7 +15,7 @@ describe('Calendar event validator & payload builder', () => {
         start: start.toISOString(),
         end: end.toISOString(),
       },
-      fakeT
+      fakeT,
     )
     expect(errors).toEqual({})
   })
@@ -28,7 +29,7 @@ describe('Calendar event validator & payload builder', () => {
         start: start.toISOString(),
         end: end.toISOString(),
       },
-      fakeT
+      fakeT,
     )
     expect(errors.title).toBe('calendar.validation.titleRequired')
     expect(errors.endTime).toBe('calendar.validation.endAfterStart')
@@ -45,7 +46,7 @@ describe('Calendar event validator & payload builder', () => {
         color: '#0f766e',
         remind: '30',
       },
-      { startTime: '2026-12-20T08:00:00Z', endTime: '2026-12-20T10:00:00Z' }
+      { startTime: '2026-12-20T08:00:00Z', endTime: '2026-12-20T10:00:00Z' },
     )
     expect(payload).toEqual({
       title: 'Midterm Exam',
@@ -58,5 +59,43 @@ describe('Calendar event validator & payload builder', () => {
       color: '#0f766e',
       reminder_minutes: 30,
     })
+  })
+
+  it('accepts current-minute start time and rejects out-of-range reminder_minutes', () => {
+    const startLocal = getCurrentDatetimeLocal()
+    const endDate = new Date(Date.now() + 3600_000)
+
+    const validNow = validateCalendarEvent(
+      {
+        title: 'Starting Right Now',
+        start: startLocal,
+        end: endDate.toISOString(),
+        remind: 15,
+      },
+      fakeT,
+    )
+    expect(validNow.errors).toEqual({})
+
+    const negRemind = validateCalendarEvent(
+      {
+        title: 'Bad Remind',
+        start: startLocal,
+        end: endDate.toISOString(),
+        remind: -5,
+      },
+      fakeT,
+    )
+    expect(negRemind.errors.remind).toBe('calendar.validation.reminderRange')
+
+    const tooLargeRemind = validateCalendarEvent(
+      {
+        title: 'Huge Remind',
+        start: startLocal,
+        end: endDate.toISOString(),
+        remind: 9999,
+      },
+      fakeT,
+    )
+    expect(tooLargeRemind.errors.remind).toBe('calendar.validation.reminderRange')
   })
 })

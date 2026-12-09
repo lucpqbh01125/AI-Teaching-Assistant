@@ -4,6 +4,7 @@ import {
   NOTIFICATION_RESPOND_STATUS,
   NOTIFICATION_TYPE,
 } from '@/constants'
+import { parseToDate } from '@/utils/timezone'
 
 export function resolveNotificationStatus(raw) {
   if (!raw) return 'unread'
@@ -30,7 +31,10 @@ export function isNotificationUnread(item) {
     return item.respond_status === NOTIFICATION_RESPOND_STATUS.PENDING_RESPONSE
   }
   if (type === NOTIFICATION_TYPE.GENERAL) {
-    return item.general_status === NOTIFICATION_GENERAL_STATUS.PENDING
+    return (
+      item.general_status === NOTIFICATION_GENERAL_STATUS.PENDING ||
+      item.general_status === NOTIFICATION_GENERAL_STATUS.SENT
+    )
   }
   return false
 }
@@ -70,13 +74,13 @@ export function normalizeNotification(raw) {
     isRead: !unread,
     eventId: raw.event_id ?? null,
     event_id: raw.event_id ?? null,
-    scheduledAt: raw.scheduled_at ? new Date(raw.scheduled_at) : null,
+    scheduledAt: parseToDate(raw.scheduled_at),
     scheduled_at: raw.scheduled_at ?? null,
     event_status: raw.event_status ?? null,
     respond_status: raw.respond_status ?? null,
     general_status: raw.general_status ?? null,
-    createdAt: raw.created_at ? new Date(raw.created_at) : new Date(),
+    createdAt: parseToDate(raw.created_at) || new Date(),
     created_at: raw.created_at ?? null,
-    updatedAt: raw.updated_at ? new Date(raw.updated_at) : null,
+    updatedAt: parseToDate(raw.updated_at),
   }
 }

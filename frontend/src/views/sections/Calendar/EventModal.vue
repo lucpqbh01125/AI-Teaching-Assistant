@@ -3,8 +3,11 @@
     v-model="internalDialog"
     :title="isEditMode ? t('calendar.editEvent') : t('calendar.createEvent')"
     :icon="APP_ICONS.CALENDAR"
+    :persistent="submitting || deleting || isDirty"
+    :closable="!(submitting || deleting)"
+    :before-close="confirmCloseIfDirty"
     max-width="44rem"
-    @close="close"
+    @close="onDialogClosed"
   >
     <form id="calendar-event-form" class="event-form" @submit.prevent="handleSave">
       <div v-if="validationErrors?.general" class="event-error-banner">
@@ -15,6 +18,7 @@
         v-model="localEvent.title"
         :label="t('calendar.title')"
         :placeholder="t('calendar.title')"
+        :maxlength="255"
         :error="titleError"
         required
         @update:model-value="clearFieldError('title')"
@@ -26,7 +30,6 @@
         :placeholder="t('calendar.description')"
         :rows="3"
         :error="descriptionError"
-        required
         @update:model-value="clearFieldError('description')"
       />
 
@@ -71,6 +74,7 @@
           v-model="localEvent.location"
           :label="t('calendar.location')"
           :placeholder="t('calendar.location')"
+          :maxlength="255"
           :icon="APP_ICONS.LOCATION"
           :error="validationErrors?.location || ''"
           @update:model-value="clearValidationError('location')"
@@ -96,6 +100,8 @@
           variant="danger-tonal"
           size="sm"
           :icon="APP_ICONS.DELETE"
+          :loading="deleting"
+          :disabled="submitting || deleting"
           :label="t('common.delete')"
           @click="showDeleteConfirm = true"
         />
@@ -103,14 +109,18 @@
           <VButton
             variant="secondary"
             size="sm"
+            :disabled="submitting || deleting"
             :label="t('common.cancel')"
-            @click="close"
+            @click="requestClose"
           />
           <VButton
+            type="submit"
+            form="calendar-event-form"
             variant="primary"
             size="sm"
+            :loading="submitting"
+            :disabled="submitting || deleting"
             :label="t('common.save')"
-            @click="handleSave"
           />
         </div>
       </div>
@@ -120,7 +130,9 @@
   <VConfirmDialog
     v-model="showDeleteConfirm"
     :title="t('calendar.confirm.deleteTitle')"
-    :message="t('calendar.confirm.deleteMessage', { title: localEvent.title || t('common.untitled') })"
+    :message="
+      t('calendar.confirm.deleteMessage', { title: localEvent.title || t('common.untitled') })
+    "
     :confirm-text="t('common.delete')"
     :cancel-text="t('common.cancel')"
     variant="danger"
@@ -138,11 +150,14 @@ import {
   DEFAULT_REMINDER_MINUTES,
   EVENT_TYPE_OPTIONS,
   MAX_REMINDER_MINUTES,
+  normalizeEventTypeOption,
 } from '@/constants'
 import { useEventColors } from '@/composables'
+import ConfirmService from '@/services/confirm.service'
 import {
   addHours,
   getCurrentDatetimeLocal,
+  parseToDate,
   toBackendDatetime,
   toDatetimeLocal,
 } from '@/utils/timezone'
@@ -166,6 +181,14 @@ const props = defineProps({
     type: Object,
     default: () => ({}),
   },
+  submitting: {
+    type: Boolean,
+    default: false,
+  },
+  deleting: {
+    type: Boolean,
+    default: false,
+  },
 })
 
 const emit = defineEmits(['update:modelValue', 'save', 'delete', 'clear-validation'])
@@ -175,13 +198,19 @@ const { getColorByType } = useEventColors()
 const internalDialog = ref(props.modelValue)
 const showDeleteConfirm = ref(false)
 const localEvent = ref({})
+const initialSnapshot = ref('')
 const localErrors = ref({})
+
+const isDirty = computed(() => {
+  if (!internalDialog.value || !initialSnapshot.value) return false
+  return JSON.stringify(localEvent.value) !== initialSnapshot.value
+})
 
 const eventTypeOptions = computed(() =>
   EVENT_TYPE_OPTIONS.map((type) => ({
     value: type,
     label: t(`calendar.types.${type}`),
-  }))
+  })),
 )
 
 const currentEventColor = computed(() => {
@@ -192,17 +221,28 @@ const currentEventColor = computed(() => {
 
 const isEditMode = computed(() => Boolean(localEvent.value?.id))
 
-const titleError = computed(() => localErrors.value.title || props.validationErrors?.title || '')
+const resolveLocalError = (descriptor) => {
+  if (!descriptor) return ''
+  if (typeof descriptor === 'string') return descriptor
+  return t(descriptor.key, descriptor.params || {})
+}
+
+const titleError = computed(
+  () => resolveLocalError(localErrors.value.title) || props.validationErrors?.title || '',
+)
 const descriptionError = computed(
-  () => localErrors.value.description || props.validationErrors?.description || ''
+  () =>
+    resolveLocalError(localErrors.value.description) || props.validationErrors?.description || '',
 )
 const startTimeErrorText = computed(
-  () => localErrors.value.startTime || props.validationErrors?.startTime || ''
+  () => resolveLocalError(localErrors.value.startTime) || props.validationErrors?.startTime || '',
 )
 const endTimeErrorText = computed(
-  () => localErrors.value.endTime || props.validationErrors?.endTime || ''
+  () => resolveLocalError(localErrors.value.endTime) || props.validationErrors?.endTime || '',
 )
-const remindError = computed(() => localErrors.value.remind || props.validationErrors?.remind || '')
+const remindError = computed(
+  () => resolveLocalError(localErrors.value.remind) || props.validationErrors?.remind || '',
+)
 
 const clearValidationError = (field) => emit('clear-validation', field)
 
@@ -215,7 +255,10 @@ const clearFieldError = (field) => {
   clearValidationError(field)
 }
 
-const clearStartTimeError = () => clearFieldError('startTime')
+const clearStartTimeError = () => {
+  clearFieldError('startTime')
+  clearFieldError('endTime')
+}
 const clearEndTimeError = () => clearFieldError('endTime')
 
 const onEventTypeChange = () => {
@@ -235,9 +278,14 @@ watch(
     localErrors.value = {}
 
     if (props.eventData) {
+      const normalizedType = normalizeEventTypeOption(
+        props.eventData.type || props.eventData.event_type,
+        EVENT_TYPE_OPTIONS[0],
+      )
       if (props.eventData.id) {
         localEvent.value = {
           ...props.eventData,
+          type: normalizedType,
           startTime: toDatetimeLocal(props.eventData.start),
           endTime: toDatetimeLocal(props.eventData.end),
           customColor: props.eventData.color || null,
@@ -245,6 +293,7 @@ watch(
       } else {
         localEvent.value = {
           ...props.eventData,
+          type: normalizedType,
           customColor: props.eventData.color || null,
         }
       }
@@ -261,41 +310,48 @@ watch(
         remind: DEFAULT_REMINDER_MINUTES,
       }
     }
-  }
+    initialSnapshot.value = JSON.stringify(localEvent.value)
+  },
+  { immediate: true },
 )
 
 watch(internalDialog, (val) => emit('update:modelValue', val))
 
 const handleSave = () => {
+  if (props.submitting || props.deleting) return
   localErrors.value = {}
   emit('clear-validation')
 
   const errors = {}
-  if (!localEvent.value.title?.trim()) {
-    errors.title = t('calendar.validation.titleRequired')
-  }
-  if (!localEvent.value.description?.trim()) {
-    errors.description = t('calendar.validation.descriptionRequired')
+  if (!String(localEvent.value.title ?? '').trim()) {
+    errors.title = { key: 'calendar.validation.titleRequired' }
   }
   if (!localEvent.value.startTime) {
-    errors.startTime = t('calendar.validation.startTimeRequired')
+    errors.startTime = { key: 'calendar.validation.startTimeRequired' }
   }
   if (!localEvent.value.endTime) {
-    errors.endTime = t('calendar.validation.endTimeRequired')
+    errors.endTime = { key: 'calendar.validation.endTimeRequired' }
   }
 
-  const now = new Date()
-  const startTime = new Date(localEvent.value.startTime)
-  const endTime = new Date(localEvent.value.endTime)
+  const nowMinute = new Date()
+  nowMinute.setSeconds(0, 0)
+  const startTime = parseToDate(localEvent.value.startTime)
+  const endTime = parseToDate(localEvent.value.endTime)
 
-  if (!errors.startTime && !isEditMode.value && startTime < now) {
-    errors.startTime = t('calendar.validation.startInPast')
+  if (!errors.startTime && !startTime) {
+    errors.startTime = { key: 'calendar.validation.startTimeRequired' }
   }
-  if (!errors.endTime && !isEditMode.value && endTime < now) {
-    errors.endTime = t('calendar.validation.endInPast')
+  if (!errors.endTime && !endTime) {
+    errors.endTime = { key: 'calendar.validation.endTimeRequired' }
   }
-  if (!errors.startTime && !errors.endTime && endTime <= startTime) {
-    errors.endTime = t('calendar.validation.endAfterStart')
+  if (!errors.startTime && startTime && !isEditMode.value && startTime < nowMinute) {
+    errors.startTime = { key: 'calendar.validation.startInPast' }
+  }
+  if (!errors.endTime && endTime && !isEditMode.value && endTime < nowMinute) {
+    errors.endTime = { key: 'calendar.validation.endInPast' }
+  }
+  if (!errors.startTime && !errors.endTime && startTime && endTime && endTime <= startTime) {
+    errors.endTime = { key: 'calendar.validation.endAfterStart' }
   }
 
   const remindNum = Number(localEvent.value.remind)
@@ -304,9 +360,12 @@ const handleSave = () => {
     localEvent.value.remind === null ||
     localEvent.value.remind === undefined
   ) {
-    errors.remind = t('calendar.validation.reminderRequired')
-  } else if (Number.isNaN(remindNum) || remindNum < 0 || remindNum > MAX_REMINDER_MINUTES) {
-    errors.remind = t('calendar.validation.reminderRange', { max: MAX_REMINDER_MINUTES })
+    errors.remind = { key: 'calendar.validation.reminderRequired' }
+  } else if (!Number.isInteger(remindNum) || remindNum < 0 || remindNum > MAX_REMINDER_MINUTES) {
+    errors.remind = {
+      key: 'calendar.validation.reminderRange',
+      params: { max: MAX_REMINDER_MINUTES },
+    }
   }
 
   if (Object.keys(errors).length > 0) {
@@ -322,15 +381,31 @@ const handleSave = () => {
   })
 }
 
-const close = () => {
+const confirmCloseIfDirty = async () => {
+  if (props.submitting || props.deleting) return false
+  if (!isDirty.value) return true
+  return ConfirmService.warning({
+    title: t('common.unsavedTitle'),
+    message: t('common.unsavedMessage'),
+    confirmText: t('common.discardChanges'),
+    cancelText: t('common.cancel'),
+  })
+}
+
+const onDialogClosed = () => {
+  emit('clear-validation')
+}
+
+const requestClose = async () => {
+  if (!(await confirmCloseIfDirty())) return
   emit('clear-validation')
   internalDialog.value = false
 }
 
 const confirmDeleteEvent = () => {
+  if (props.deleting || props.submitting) return
   showDeleteConfirm.value = false
   emit('delete', localEvent.value.id)
-  internalDialog.value = false
 }
 </script>
 

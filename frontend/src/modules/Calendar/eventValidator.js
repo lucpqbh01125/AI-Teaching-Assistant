@@ -1,4 +1,4 @@
-import { DEFAULT_REMINDER_MINUTES, EVENT_TYPE_OPTIONS } from '@/constants'
+import { DEFAULT_REMINDER_MINUTES, EVENT_TYPE_OPTIONS, MAX_REMINDER_MINUTES } from '@/constants'
 import { toBackendDatetime } from '@/utils/timezone'
 
 const BACKEND_FIELD_MAP = Object.freeze({
@@ -24,8 +24,25 @@ export function validateCalendarEvent(eventData, t) {
   if (!startTime || !endTime || new Date(startTime) >= new Date(endTime)) {
     errors.endTime = t('calendar.validation.endAfterStart')
   }
-  if (!eventData?.id && startTime && new Date(startTime) < new Date()) {
+  const nowMinute = new Date()
+  nowMinute.setSeconds(0, 0)
+  if (!eventData?.id && startTime && new Date(startTime) < nowMinute) {
     errors.startTime = t('calendar.validation.startInPast')
+  }
+
+  if (
+    eventData?.remind !== undefined &&
+    eventData?.remind !== null &&
+    String(eventData.remind).trim() !== ''
+  ) {
+    const parsedRemind = Number(eventData.remind)
+    if (
+      !Number.isInteger(parsedRemind) ||
+      parsedRemind < 0 ||
+      parsedRemind > MAX_REMINDER_MINUTES
+    ) {
+      errors.remind = t('calendar.validation.reminderRange', { max: MAX_REMINDER_MINUTES })
+    }
   }
 
   return { errors, startTime, endTime }

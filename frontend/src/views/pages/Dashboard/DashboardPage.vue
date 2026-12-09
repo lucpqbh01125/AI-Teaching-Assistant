@@ -3,61 +3,77 @@
     <div class="home-dashboard-page">
       <DashboardHeroBanner :username="username" />
 
-      <StatsGrid
-        :stats="stats"
-        @show-tomorrow-events="showTomorrowEventsModal = true"
-      />
-
-      <div class="content-grid">
-        <section class="activity-section">
-          <div class="section-header">
-            <div class="section-title-group">
-              <span class="section-icon">
-                <VIcon :icon="APP_ICONS.TRENDING_UP" size="1.2143rem" />
-              </span>
-              <h3>{{ t('dashboard.activityOverview') }}</h3>
-            </div>
-            <div class="segmented-control" role="tablist" :aria-label="t('dashboard.activityOverview')">
-              <button
-                v-for="opt in timeFilterOptions"
-                :key="opt.value"
-                type="button"
-                role="tab"
-                class="segmented-control__item"
-                :class="{ 'is-active': timeFilter === opt.value }"
-                :aria-selected="timeFilter === opt.value"
-                @click="timeFilter = opt.value"
-              >
-                {{ opt.label }}
-              </button>
-            </div>
-          </div>
-          <div class="chart-container">
-            <DocumentUploadChart :documents="documents" :time-filter="timeFilter" />
-          </div>
-        </section>
-
-        <DashboardCalendar
-          :current-month-year="currentMonthYear"
-          :weekdays="weekdays"
-          :calendar-days="calendarDays"
-          :todays-events="todaysEvents"
-          :selected-date-events="selectedDateEvents"
-          :is-selected-today="isSelectedToday"
-          :selected-date-label="selectedDateLabel"
-          :format-event-time="formatEventTime"
-          @previous-month="previousMonth"
-          @next-month="nextMonth"
-          @select-date="selectDate"
+      <div v-if="dashboardError" class="dashboard-error-banner">
+        <span>{{ dashboardError }}</span>
+        <VButton
+          variant="secondary"
+          size="xs"
+          :icon="APP_ICONS.REFRESH"
+          :label="t('common.retry')"
+          @click="loadDashboardData"
         />
       </div>
 
-      <RecentActivities
-        :recent-activities="recentActivities"
-        :get-type-color="getTypeColor"
-        :get-status-color="getStatusColor"
-        :get-priority-color="getPriorityColor"
-      />
+      <VLoadingState v-if="loading && !hasLoaded" :message="t('common.loading')" />
+
+      <template v-else>
+        <StatsGrid :stats="stats" @show-tomorrow-events="showTomorrowEventsModal = true" />
+
+        <div class="content-grid">
+          <section class="activity-section">
+            <div class="section-header">
+              <div class="section-title-group">
+                <span class="section-icon">
+                  <VIcon :icon="APP_ICONS.TRENDING_UP" size="1.2143rem" />
+                </span>
+                <h3>{{ t('dashboard.activityOverview') }}</h3>
+              </div>
+              <div
+                class="segmented-control"
+                role="tablist"
+                :aria-label="t('dashboard.activityOverview')"
+              >
+                <button
+                  v-for="opt in timeFilterOptions"
+                  :key="opt.value"
+                  type="button"
+                  role="tab"
+                  class="segmented-control__item"
+                  :class="{ 'is-active': timeFilter === opt.value }"
+                  :aria-selected="timeFilter === opt.value"
+                  @click="timeFilter = opt.value"
+                >
+                  {{ opt.label }}
+                </button>
+              </div>
+            </div>
+            <div class="chart-container">
+              <DocumentUploadChart :documents="documents" :time-filter="timeFilter" />
+            </div>
+          </section>
+
+          <DashboardCalendar
+            :current-month-year="currentMonthYear"
+            :weekdays="weekdays"
+            :calendar-days="calendarDays"
+            :todays-events="todaysEvents"
+            :selected-date-events="selectedDateEvents"
+            :is-selected-today="isSelectedToday"
+            :selected-date-label="selectedDateLabel"
+            :format-event-time="formatEventTime"
+            @previous-month="previousMonth"
+            @next-month="nextMonth"
+            @select-date="selectDate"
+          />
+        </div>
+
+        <RecentActivities
+          :recent-activities="recentActivities"
+          :get-type-color="getTypeColor"
+          :get-status-color="getStatusColor"
+          :get-priority-color="getPriorityColor"
+        />
+      </template>
     </div>
 
     <TomorrowEventsModal
@@ -71,10 +87,11 @@
 <script setup>
 import { computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useUI } from '@/composables'
 import { APP_ICONS, UI_TIMING } from '@/constants'
 import { useDashboard } from '@/modules/Dashboard'
+import VButton from '@/views/components/VButton/VButton.vue'
 import VIcon from '@/views/components/VIcon/VIcon.vue'
+import VLoadingState from '@/views/components/VLoadingState/VLoadingState.vue'
 import DashboardCalendar from '@/views/sections/Dashboard/DashboardCalendar.vue'
 import DashboardHeroBanner from '@/views/sections/Dashboard/DashboardHeroBanner.vue'
 import DocumentUploadChart from '@/views/sections/Dashboard/DocumentUploadChart.vue'
@@ -92,6 +109,9 @@ const timeFilterOptions = computed(() => [
 
 const {
   showTomorrowEventsModal,
+  loading,
+  hasLoaded,
+  dashboardError,
   username,
   weekdays,
   currentMonthYear,
@@ -112,28 +132,37 @@ const {
   getTypeColor,
   getStatusColor,
   getPriorityColor,
+  refreshChartAndCalendar,
+  loadDashboardData,
   initDashboard,
 } = useDashboard()
 
-const { refreshChartAndCalendar } = useUI()
 let refreshTimer = null
+let isUnmounted = false
 
 const scheduleRefresh = (delay = UI_TIMING.CHART_REFRESH_MS) => {
+  if (isUnmounted) return
   if (refreshTimer !== null) clearTimeout(refreshTimer)
   refreshTimer = setTimeout(() => {
     refreshTimer = null
-    refreshChartAndCalendar()
+    if (!isUnmounted) {
+      refreshChartAndCalendar()
+    }
   }, delay)
 }
 
 watch(timeFilter, () => scheduleRefresh(UI_TIMING.CHART_REFRESH_MS))
 
 onMounted(async () => {
+  isUnmounted = false
   await initDashboard()
-  scheduleRefresh(UI_TIMING.DASHBOARD_REVEAL_MS)
+  if (!isUnmounted) {
+    scheduleRefresh(UI_TIMING.DASHBOARD_REVEAL_MS)
+  }
 })
 
 onBeforeUnmount(() => {
+  isUnmounted = true
   if (refreshTimer !== null) {
     clearTimeout(refreshTimer)
     refreshTimer = null
@@ -159,6 +188,20 @@ onBeforeUnmount(() => {
   overflow-x: hidden;
   position: relative;
   box-sizing: border-box;
+}
+
+.dashboard-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  margin-bottom: var(--section-gap, 1.25rem);
+  border-radius: var(--radius-md, 0.75rem);
+  background: var(--color-danger-50, rgba(239, 68, 68, 0.08));
+  color: var(--color-danger-600, #dc2626);
+  border: 1px solid var(--color-danger-200, rgba(239, 68, 68, 0.25));
+  font-size: 0.875rem;
 }
 
 .content-grid {

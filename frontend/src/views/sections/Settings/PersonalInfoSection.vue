@@ -9,6 +9,7 @@
         :variant="editable ? 'tonal' : 'secondary'"
         size="sm"
         :icon="APP_ICONS.EDIT"
+        :disabled="saving"
         :label="t('common.edit')"
         @click="$emit('toggle-edit')"
       />
@@ -23,7 +24,7 @@
         :label="t('settings.nameLabel')"
         :placeholder="t('settings.namePlaceholder')"
         :icon="APP_ICONS.USER"
-        :disabled="!editable"
+        :disabled="!editable || saving"
         required
         @update:model-value="$emit('update:name', $event)"
       />
@@ -36,7 +37,7 @@
         :label="t('settings.emailLabel')"
         :placeholder="t('settings.emailPlaceholder')"
         :icon="APP_ICONS.EMAIL"
-        :disabled="!editable"
+        :disabled="!editable || saving"
         required
         @update:model-value="$emit('update:email', $event)"
       />
@@ -48,7 +49,7 @@
         :label="t('settings.roleLabel')"
         :placeholder="t('settings.rolePlaceholder')"
         :options="roleOptions"
-        :disabled="!editable"
+        :disabled="!editable || saving"
         @update:model-value="$emit('update:role', $event)"
       />
 
@@ -60,7 +61,7 @@
         :label="t('settings.phoneLabel')"
         :placeholder="t('settings.phonePlaceholder')"
         :icon="APP_ICONS.PHONE"
-        :disabled="!editable"
+        :disabled="!editable || saving"
         @update:model-value="$emit('update:phone', $event)"
       />
 
@@ -72,7 +73,7 @@
         :label="t('settings.departmentLabel')"
         :placeholder="t('settings.departmentPlaceholder')"
         :icon="APP_ICONS.WORK"
-        :disabled="!editable"
+        :disabled="!editable || saving"
         @update:model-value="$emit('update:department', $event)"
       />
 
@@ -84,7 +85,7 @@
         :label="t('settings.institutionLabel')"
         :placeholder="t('settings.institutionPlaceholder')"
         :icon="APP_ICONS.SCHOOL"
-        :disabled="!editable"
+        :disabled="!editable || saving"
         @update:model-value="$emit('update:institution', $event)"
       />
     </div>
@@ -98,7 +99,7 @@
         :rows="3"
         :maxlength="240"
         :show-count="true"
-        :disabled="!editable"
+        :disabled="!editable || saving"
         @update:model-value="$emit('update:bio', $event)"
       />
     </div>
@@ -123,6 +124,7 @@ defineProps({
   institution: { type: String, default: '' },
   bio: { type: String, default: '' },
   editable: { type: Boolean, default: false },
+  saving: { type: Boolean, default: false },
 })
 
 defineEmits([

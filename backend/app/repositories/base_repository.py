@@ -4,10 +4,17 @@ from typing import Generic, List, Optional, Type, TypeVar
 
 from sqlalchemy.orm import Session
 
-from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP
+from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP, MAX_LIMIT
 from repositories.interfaces.base_repository_interface import BaseRepositoryInterface
 
 ModelT = TypeVar("ModelT")
+
+
+def clamp_pagination(skip: int, limit: int) -> tuple[int, int]:
+    """Clamp pagination parameters to safe non-negative bounds."""
+    safe_skip = max(int(skip), 0)
+    safe_limit = max(1, min(int(limit), MAX_LIMIT))
+    return safe_skip, safe_limit
 
 
 class BaseRepository(BaseRepositoryInterface[ModelT], Generic[ModelT]):
@@ -23,7 +30,14 @@ class BaseRepository(BaseRepositoryInterface[ModelT], Generic[ModelT]):
     def list_all(
         self, skip: int = DEFAULT_SKIP, limit: int = DEFAULT_LIMIT
     ) -> List[ModelT]:
-        return self.db.query(self.model).offset(skip).limit(limit).all()
+        safe_skip, safe_limit = clamp_pagination(skip, limit)
+        return (
+            self.db.query(self.model)
+            .order_by(self.model.id)
+            .offset(safe_skip)
+            .limit(safe_limit)
+            .all()
+        )
 
     def add(self, entity: ModelT, *, commit: bool = True) -> ModelT:
         self.db.add(entity)
@@ -39,6 +53,9 @@ class BaseRepository(BaseRepositoryInterface[ModelT], Generic[ModelT]):
 
     def commit(self) -> None:
         self.db.commit()
+
+    def rollback(self) -> None:
+        self.db.rollback()
 
     def refresh(self, entity: ModelT) -> ModelT:
         self.db.refresh(entity)

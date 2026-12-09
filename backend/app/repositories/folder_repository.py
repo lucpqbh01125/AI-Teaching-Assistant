@@ -73,19 +73,23 @@ class FolderRepository(BaseRepository[Folder], FolderRepositoryInterface):
             .first()
         )
 
-    def list_all_active_by_owner(self, owner_id: int) -> List[Folder]:
-        return (
+    def list_all_active_by_owner(
+        self, owner_id: int, *, for_update: bool = False
+    ) -> List[Folder]:
+        query = (
             self.db.query(Folder)
             .filter(and_(Folder.owner_id == owner_id, Folder.is_deleted.is_(False)))
-            .order_by(Folder.name)
-            .all()
+            .order_by(Folder.id)
         )
+        if for_update:
+            query = query.populate_existing().with_for_update()
+        return query.all()
 
     def list_all_by_owner(self, owner_id: int) -> List[Folder]:
         return (
             self.db.query(Folder)
             .filter(Folder.owner_id == owner_id)
-            .order_by(Folder.name)
+            .order_by(Folder.name, Folder.id)
             .all()
         )
 
@@ -102,7 +106,7 @@ class FolderRepository(BaseRepository[Folder], FolderRepositoryInterface):
             self._build_owner_query(
                 owner_id, include_deleted=include_deleted, parent_id=parent_id
             )
-            .order_by(Folder.name)
+            .order_by(Folder.name, Folder.id)
             .offset(skip)
             .limit(limit)
             .all()
@@ -119,12 +123,15 @@ class FolderRepository(BaseRepository[Folder], FolderRepositoryInterface):
             owner_id, include_deleted=include_deleted, parent_id=parent_id
         ).count()
 
+    _UPDATABLE_FIELDS = frozenset({"name", "description", "parent_id"})
+
     def update_folder(self, folder: Folder, folder_update: FolderUpdate) -> Folder:
         update_data = folder_update.model_dump(exclude_unset=True)
         if "parent_id" in update_data and update_data["parent_id"] == 0:
             update_data["parent_id"] = None
         for field, value in update_data.items():
-            setattr(folder, field, value)
+            if field in self._UPDATABLE_FIELDS:
+                setattr(folder, field, value)
         self.db.commit()
         self.db.refresh(folder)
         return folder
@@ -143,13 +150,103 @@ class FolderRepository(BaseRepository[Folder], FolderRepositoryInterface):
             self.db.refresh(folder)
         return folder
 
-    def restore(self, folder: Folder, *, commit: bool = True) -> Folder:
+    def restore(
+        self,
+        folder: Folder,
+        *,
+        parent_id: Optional[int] = None,
+        set_parent: bool = False,
+        commit: bool = True,
+    ) -> Folder:
         folder.is_deleted = False
         folder.deleted_at = None
+        if set_parent:
+            folder.parent_id = parent_id
         if commit:
             self.db.commit()
             self.db.refresh(folder)
         return folder
+
+    def bulk_soft_delete_by_ids(
+        self,
+        folder_ids: Sequence[int],
+        *,
+        owner_id: int,
+        deleted_at: Optional[datetime] = None,
+        commit: bool = False,
+    ) -> int:
+        ids = list(set(folder_ids))
+        if not ids:
+            return 0
+        ts = deleted_at or utc_now()
+        updated = (
+            self.db.query(Folder)
+            .filter(
+                Folder.id.in_(ids),
+                Folder.owner_id == owner_id,
+                Folder.is_deleted.is_(False),
+            )
+            .update(
+                {Folder.is_deleted: True, Folder.deleted_at: ts},
+                synchronize_session=False,
+            )
+        )
+        if commit:
+            self.db.commit()
+        return int(updated)
+
+    def bulk_restore_by_ids(
+        self,
+        folder_ids: Sequence[int],
+        *,
+        owner_id: int,
+        commit: bool = False,
+    ) -> int:
+        ids = list(set(folder_ids))
+        if not ids:
+            return 0
+        updated = (
+            self.db.query(Folder)
+            .filter(
+                Folder.id.in_(ids),
+                Folder.owner_id == owner_id,
+                Folder.is_deleted.is_(True),
+            )
+            .update(
+                {Folder.is_deleted: False, Folder.deleted_at: None},
+                synchronize_session=False,
+            )
+        )
+        if commit:
+            self.db.commit()
+        return int(updated)
+
+    def bulk_hard_delete_by_ids(
+        self,
+        folder_ids: Sequence[int],
+        *,
+        owner_id: int,
+        commit: bool = False,
+    ) -> int:
+        ids = list(set(folder_ids))
+        if not ids:
+            return 0
+        # Break self-referential parent_id FKs (and any corrupted cycles) before bulk DELETE
+        self.db.query(Folder).filter(
+            Folder.id.in_(ids),
+            Folder.owner_id == owner_id,
+        ).update({Folder.parent_id: None}, synchronize_session=False)
+        deleted = (
+            self.db.query(Folder)
+            .filter(
+                Folder.id.in_(ids),
+                Folder.owner_id == owner_id,
+            )
+            .delete(synchronize_session=False)
+        )
+        if commit:
+            self.db.commit()
+        return int(deleted)
 
     def get_document_counts_by_folder(
         self,
@@ -212,7 +309,7 @@ class FolderRepository(BaseRepository[Folder], FolderRepositoryInterface):
     ) -> List[Folder]:
         return (
             self._build_trash_query(owner_id)
-            .order_by(desc(Folder.deleted_at))
+            .order_by(desc(Folder.deleted_at), desc(Folder.id))
             .offset(skip)
             .limit(limit)
             .all()

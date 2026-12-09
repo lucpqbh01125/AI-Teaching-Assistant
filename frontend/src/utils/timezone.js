@@ -4,34 +4,46 @@
 
 const pad2 = (n) => String(n).padStart(2, '0')
 
-function parseToDate(input) {
-  if (!input) return null
+export function parseToDate(input) {
+  if (input === null || input === undefined || input === '') return null
   if (input instanceof Date) {
     return Number.isNaN(input.getTime()) ? null : input
+  }
+  if (typeof input === 'number') {
+    if (!Number.isFinite(input)) return null
+    const parsed = new Date(input)
+    return Number.isNaN(parsed.getTime()) ? null : parsed
   }
   if (typeof input !== 'string') return null
 
   const trimmed = input.trim()
   if (!trimmed) return null
 
-  // Match YYYY-MM-DD[T ]HH:mm(:ss) without timezone designator as local time
+  // Match YYYY-MM-DD[T ]HH:mm(:ss(.ffffff)) without timezone designator as local time (Safari-safe)
   const localMatch = trimmed.match(
-    /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?$/
+    /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,6}))?)?)?$/,
   )
   if (localMatch) {
-    const [, y, m, d, hh = '00', mm = '00', ss = '00'] = localMatch
-    const parsed = new Date(
-      Number(y),
-      Number(m) - 1,
-      Number(d),
-      Number(hh),
-      Number(mm),
-      Number(ss)
-    )
-    return Number.isNaN(parsed.getTime()) ? null : parsed
+    const [, y, m, d, hh = '00', mm = '00', ss = '00', frac = '0'] = localMatch
+    const year = Number(y)
+    const month = Number(m)
+    const day = Number(d)
+    const ms = Number(frac.slice(0, 3).padEnd(3, '0'))
+    const parsed = new Date(year, month - 1, day, Number(hh), Number(mm), Number(ss), ms)
+    if (
+      Number.isNaN(parsed.getTime()) ||
+      parsed.getFullYear() !== year ||
+      parsed.getMonth() !== month - 1 ||
+      parsed.getDate() !== day
+    ) {
+      return null
+    }
+    return parsed
   }
 
-  const parsed = new Date(trimmed)
+  // Normalize space separator before timezone offset for Safari compatibility
+  const normalized = trimmed.replace(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})/, '$1T$2')
+  const parsed = new Date(normalized)
   return Number.isNaN(parsed.getTime()) ? null : parsed
 }
 
@@ -45,12 +57,13 @@ export function toDatetimeLocal(input) {
 }
 
 /**
- * Convert Date or datetime string into backend ISO local string (`YYYY-MM-DDTHH:mm:ss`).
+ * Convert Date or datetime string into backend UTC ISO-8601 string (`YYYY-MM-DDTHH:mm:ss.sssZ`).
+ * Always includes explicit UTC offset so backend `to_utc()` never shifts local times by ±timezone.
  */
 export function toBackendDatetime(input) {
   const date = parseToDate(input)
   if (!date) return ''
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}T${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`
+  return date.toISOString()
 }
 
 /**
@@ -76,22 +89,6 @@ export function addHours(input, hours = 1) {
   const base = parseToDate(input) || new Date()
   const next = new Date(base.getTime() + hours * 60 * 60 * 1000)
   return toDatetimeLocal(next)
-}
-
-/**
- * Format duration between two timestamps into human-readable text.
- */
-export function formatEventDuration(startTime, endTime) {
-  const start = parseToDate(startTime)
-  const end = parseToDate(endTime)
-  if (!start || !end) return ''
-
-  const diffMinutes = Math.max(0, Math.floor((end.getTime() - start.getTime()) / 60000))
-  const hours = Math.floor(diffMinutes / 60)
-  const minutes = diffMinutes % 60
-  if (hours === 0) return `${minutes} min`
-  if (minutes === 0) return `${hours} hr`
-  return `${hours} hr ${minutes} min`
 }
 
 /**

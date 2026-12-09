@@ -7,11 +7,11 @@
       tone="blue"
       :trend-text="
         t('dashboard.stats.fromLastWeek', {
-          sign: (stats.documentGrowth || 0) >= 0 ? '+' : '',
-          value: stats.documentGrowth || 0,
+          sign: (stats.documentGrowth ?? 0) >= 0 ? '+' : '',
+          value: stats.documentGrowth ?? 0,
         })
       "
-      :trend-tone="(stats.documentGrowth || 0) >= 0 ? 'positive' : 'negative'"
+      :trend-tone="(stats.documentGrowth ?? 0) >= 0 ? 'positive' : 'negative'"
     />
 
     <VStatCard

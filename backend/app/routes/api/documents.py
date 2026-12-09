@@ -2,10 +2,11 @@
 
 from typing import Any, Dict, Literal, Optional, Union
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Path, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, File, Path, Query, UploadFile
 from fastapi.responses import FileResponse
 
 from core.constants import DEFAULT_TRASH_RETENTION_DAYS, MAX_TRASH_RETENTION_DAYS
+from core.exceptions import BadRequestError
 from dependencies.deps import PaginationParams, get_current_user, get_pagination
 from dependencies.services import get_document_service
 from models.user import User
@@ -25,15 +26,15 @@ router = APIRouter()
 
 @router.post("/upload", response_model=DocumentResponse)
 def upload_document(
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     folder_id: Optional[int] = Query(default=None, gt=0),
     auto_process: bool = Query(default=True),
-    background_tasks: BackgroundTasks = None,
     document_service: DocumentServiceInterface = Depends(get_document_service),
     current_user: User = Depends(get_current_user),
 ):
     doc = document_service.upload_document(file, current_user.id, folder_id)
-    if auto_process and background_tasks is not None:
+    if auto_process:
         background_tasks.add_task(run_document_extraction_task, doc.id)
     return doc
 
@@ -45,6 +46,8 @@ def get_documents(
     document_service: DocumentServiceInterface = Depends(get_document_service),
     current_user: User = Depends(get_current_user),
 ):
+    if isinstance(folder_id, int) and folder_id <= 0:
+        raise BadRequestError("folder_id must be a positive integer or 'all'")
     return document_service.list_user_documents(
         current_user.id, pagination.skip, pagination.limit, folder_id
     )
@@ -86,6 +89,8 @@ def download_latest_document(
         path=file_info["file_path"],
         filename=file_info["filename"],
         media_type=file_info["content_type"],
+        content_disposition_type="attachment",
+        headers={"X-Content-Type-Options": "nosniff"},
     )
 
 
@@ -100,7 +105,7 @@ def clear_download_cache(
 @router.post("/{document_id}/restore")
 def restore_document(
     document_id: int = Path(..., gt=0),
-    restore_request: DocumentRestoreRequest = DocumentRestoreRequest(),
+    restore_request: DocumentRestoreRequest = Body(default_factory=DocumentRestoreRequest),
     document_service: DocumentServiceInterface = Depends(get_document_service),
     current_user: User = Depends(get_current_user),
 ):
@@ -151,22 +156,27 @@ def download_document(
         path=file_info["file_path"],
         filename=file_info["filename"],
         media_type=file_info["content_type"],
+        content_disposition_type="attachment",
+        headers={"X-Content-Type-Options": "nosniff"},
     )
 
 
 @router.post("/{document_id}/process")
 def process_document(
+    background_tasks: BackgroundTasks,
     document_id: int = Path(..., gt=0),
     async_mode: bool = Query(default=False),
-    background_tasks: BackgroundTasks = None,
     document_service: DocumentServiceInterface = Depends(get_document_service),
     current_user: User = Depends(get_current_user),
 ) -> Dict[str, Any]:
-    if async_mode and background_tasks is not None:
+    if async_mode:
         result = document_service.process_document(
             document_id, current_user.id, run_sync=False
         )
-        background_tasks.add_task(run_document_extraction_task, document_id)
+        if result.get("queued"):
+            background_tasks.add_task(
+                run_document_extraction_task, document_id, already_claimed=True
+            )
         return result
     return document_service.process_document(document_id, current_user.id)
 

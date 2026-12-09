@@ -2,9 +2,9 @@
 
 from abc import abstractmethod
 from datetime import datetime
-from typing import List, Optional
+from typing import Dict, List, Optional, Sequence
 
-from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP
+from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP, DEFAULT_UPCOMING_EVENTS_LIMIT
 from models.event import Event
 from repositories.interfaces.base_repository_interface import BaseRepositoryInterface
 from schemas.event import EventCreate, EventOverlapCheck, EventUpdate
@@ -23,6 +23,8 @@ class EventRepositoryInterface(BaseRepositoryInterface[Event]):
         limit: int = DEFAULT_LIMIT,
         start_date: Optional[datetime] = None,
         end_date: Optional[datetime] = None,
+        *,
+        exclusive_end: bool = False,
     ) -> List[Event]:
         raise NotImplementedError
 
@@ -32,6 +34,8 @@ class EventRepositoryInterface(BaseRepositoryInterface[Event]):
         owner_id: int,
         start_date: Optional[datetime] = None,
         end_date: Optional[datetime] = None,
+        *,
+        exclusive_end: bool = False,
     ) -> int:
         raise NotImplementedError
 
@@ -41,13 +45,23 @@ class EventRepositoryInterface(BaseRepositoryInterface[Event]):
 
     @abstractmethod
     def find_overlaps(
-        self, owner_id: int, overlap_check: EventOverlapCheck
+        self, owner_id: int, overlap_check: EventOverlapCheck, *, for_update: bool = False
     ) -> List[Event]:
         raise NotImplementedError
 
     @abstractmethod
     def list_upcoming(
-        self, owner_id: int, from_time: datetime, limit: int = 10
+        self, owner_id: int, from_time: datetime, limit: int = DEFAULT_UPCOMING_EVENTS_LIMIT
+    ) -> List[Event]:
+        raise NotImplementedError
+
+    @abstractmethod
+    def get_by_ids(self, event_ids: Sequence[int]) -> Dict[int, Event]:
+        raise NotImplementedError
+
+    @abstractmethod
+    def list_due_unreminded(
+        self, window_start: datetime, window_end: datetime
     ) -> List[Event]:
         raise NotImplementedError
 
@@ -56,12 +70,22 @@ class EventRepositoryInterface(BaseRepositoryInterface[Event]):
         self,
         *,
         title: str,
-        owner_id: Optional[int] = None,
+        owner_id: int,
         start_time: Optional[datetime] = None,
         end_time: Optional[datetime] = None,
     ) -> Optional[Event]:
         raise NotImplementedError
 
     @abstractmethod
+    def list_by_owners_and_titles(
+        self, owner_ids: Sequence[int], titles: Sequence[str]
+    ) -> List[Event]:
+        raise NotImplementedError
+
+    @abstractmethod
     def mark_reminded(self, event: Event, *, commit: bool = True) -> Event:
+        raise NotImplementedError
+
+    @abstractmethod
+    def claim_reminder(self, event_id: int, *, commit: bool = True) -> bool:
         raise NotImplementedError

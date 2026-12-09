@@ -3,13 +3,15 @@
 from datetime import datetime
 from typing import List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class FolderBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     description: Optional[str] = Field(default=None, max_length=512)
     parent_id: Optional[int] = Field(default=None, gt=0)
+
+    model_config = ConfigDict(str_strip_whitespace=True)
 
 
 class FolderCreate(FolderBase):
@@ -20,6 +22,14 @@ class FolderUpdate(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=255)
     description: Optional[str] = Field(default=None, max_length=512)
     parent_id: Optional[int] = Field(default=None, ge=0)
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    @model_validator(mode="after")
+    def reject_null_required_fields(self) -> "FolderUpdate":
+        if "name" in self.model_fields_set and self.name is None:
+            raise ValueError("name cannot be null")
+        return self
 
 
 class FolderMove(BaseModel):
@@ -105,6 +115,11 @@ class FolderContentResponse(BaseModel):
     folder_info: Optional[FolderResponse] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class FolderRestoreResponse(BaseModel):
+    message: str
+    folder: FolderResponse
 
 
 FolderTreeNode.model_rebuild()

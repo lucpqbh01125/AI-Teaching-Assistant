@@ -11,6 +11,7 @@ from .message_service import MessageService
 from .notification_service import NotificationService
 from .reminder_service import ReminderService
 from .stats_service import StatsService
+from .support_service import SupportService
 from .template_service import TemplateService
 from .trash_service import TrashService
 from .user_service import UserService
@@ -27,6 +28,7 @@ __all__ = [
     "TemplateService",
     "MessageService",
     "StatsService",
+    "SupportService",
     "TrashService",
     "FileService",
     "ReminderService",

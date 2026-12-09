@@ -1,6 +1,8 @@
-import { ref, onBeforeUnmount } from 'vue'
-import { useAuth, useUI } from '@/composables'
+import { computed, ref, onBeforeUnmount } from 'vue'
+import { useAbortController, useAuth, useUI } from '@/composables'
 import { UI_TIMING } from '@/constants'
+import { translate } from '@/plugins/i18n'
+import { extractApiErrorMessage } from '@/utils/error'
 import { useCalendar } from './useCalendar'
 import { useStats } from './useStats'
 import { useEvents } from './useEvents'
@@ -8,7 +10,11 @@ import { useColors } from './useColors'
 
 export function useDashboard() {
   const showTomorrowEventsModal = ref(false)
+  const loading = ref(false)
+  const hasLoaded = ref(false)
   let revealTimerId = null
+  let isUnmounted = false
+  const { newSignal, abort } = useAbortController({ autoCleanup: false })
 
   const { username, loadUserProfile, logoutWithConfirm } = useAuth()
 
@@ -33,21 +39,41 @@ export function useDashboard() {
     documents,
     notificationCount,
     tomorrowEvents,
+    statsError,
     fetchStats,
+    applyCalendarEvents,
   } = useStats()
 
-  const { fetchCalendarEvents } = useEvents()
+  const { eventsError, fetchCalendarEvents } = useEvents()
   const { getTypeColor, getStatusColor, getPriorityColor } = useColors()
-  const { showDropdown, timeFilter, toggleDropdown, setVisible } = useUI()
+  const { showDropdown, timeFilter, toggleDropdown, setVisible, refreshChartAndCalendar } = useUI()
+
+  const dashboardError = computed(() => {
+    const err = statsError.value || eventsError.value
+    if (!err) return ''
+    return extractApiErrorMessage(err, translate('errors.loadFailed'))
+  })
 
   const loadDashboardData = async () => {
-    const [, calendarEvents] = await Promise.all([
-      loadUserProfile(),
-      fetchCalendarEvents(),
-    ])
-    const safeEvents = Array.isArray(calendarEvents) ? calendarEvents : []
-    events.value = safeEvents
-    await fetchStats(safeEvents)
+    const signal = newSignal()
+    loading.value = true
+    try {
+      const [, eventsOutcome] = await Promise.allSettled([
+        loadUserProfile(),
+        fetchCalendarEvents({ signal }),
+        fetchStats([], { signal }),
+      ])
+      if (signal.aborted || isUnmounted) return
+      const calendarEvents = eventsOutcome.status === 'fulfilled' ? eventsOutcome.value : []
+      const safeEvents = Array.isArray(calendarEvents) ? calendarEvents : []
+      events.value = safeEvents
+      applyCalendarEvents(safeEvents)
+    } finally {
+      if (!signal.aborted && !isUnmounted) {
+        loading.value = false
+        hasLoaded.value = true
+      }
+    }
   }
 
   const handleLogout = async (event) => {
@@ -58,13 +84,21 @@ export function useDashboard() {
 
   const initDashboard = async () => {
     await loadDashboardData()
+    if (isUnmounted) return
+    if (revealTimerId !== null) {
+      clearTimeout(revealTimerId)
+    }
     revealTimerId = setTimeout(() => {
       revealTimerId = null
-      setVisible(true)
+      if (!isUnmounted) {
+        setVisible(true)
+      }
     }, UI_TIMING.DASHBOARD_REVEAL_MS)
   }
 
   onBeforeUnmount(() => {
+    isUnmounted = true
+    abort()
     if (revealTimerId !== null) {
       clearTimeout(revealTimerId)
       revealTimerId = null
@@ -73,6 +107,9 @@ export function useDashboard() {
 
   return {
     showTomorrowEventsModal,
+    loading,
+    hasLoaded,
+    dashboardError,
     username,
     events,
     weekdays,
@@ -97,6 +134,7 @@ export function useDashboard() {
     getStatusColor,
     getPriorityColor,
     toggleDropdown,
+    refreshChartAndCalendar,
     handleLogout,
     loadDashboardData,
     initDashboard,

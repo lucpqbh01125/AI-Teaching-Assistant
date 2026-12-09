@@ -8,6 +8,19 @@
       @select-type="selectedTypeFilter = $event"
     />
 
+    <v-progress-linear v-if="loading" indeterminate color="primary" height="2" />
+
+    <div v-if="fetchError" class="calendar-error-banner">
+      <span>{{ fetchError }}</span>
+      <VButton
+        variant="secondary"
+        size="xs"
+        :icon="APP_ICONS.REFRESH"
+        :label="t('common.retry')"
+        @click="loadEvents"
+      />
+    </div>
+
     <div class="sx-vue-calendar-wrapper">
       <ScheduleXCalendar :calendar-app="calendarApp" />
     </div>
@@ -16,6 +29,8 @@
       v-model="showDialog"
       :event-data="editEvent"
       :validation-errors="validationErrors"
+      :submitting="submitting"
+      :deleting="deleting"
       @save="saveEvent"
       @delete="handleDelete"
       @clear-validation="clearValidation"
@@ -24,20 +39,30 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ScheduleXCalendar } from '@schedule-x/vue'
 import '@schedule-x/theme-default/dist/index.css'
+import { APP_ICONS } from '@/constants'
 import { useCalendarPage } from '@/modules/Calendar'
+import VButton from '@/views/components/VButton/VButton.vue'
 import CalendarToolbar from '@/views/sections/Calendar/CalendarToolbar.vue'
 import EventModal from '@/views/sections/Calendar/EventModal.vue'
 
+const { t } = useI18n()
+
 const {
   calendarApp,
+  loading,
+  fetchError,
   selectedTypeFilter,
   visibleEventsCount,
   showDialog,
   editEvent,
   validationErrors,
+  submitting,
+  deleting,
   getColorByType,
+  loadEvents,
   handleCreate,
   saveEvent,
   handleDelete,
@@ -58,14 +83,26 @@ const {
   overflow: hidden;
 }
 
+.calendar-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.625rem 1rem;
+  background: var(--color-danger-50, rgba(239, 68, 68, 0.08));
+  color: var(--color-danger-600, #dc2626);
+  border-bottom: 1px solid var(--color-danger-200, rgba(239, 68, 68, 0.25));
+  font-size: 0.875rem;
+}
+
 .sx-vue-calendar-wrapper {
   --sx-color-primary: var(--color-primary-600);
   --sx-color-on-primary: var(--color-white);
   --sx-color-primary-container: var(--color-primary-50);
   --sx-color-on-primary-container: var(--color-primary-700);
-  --sx-color-surface: var(--color-white);
+  --sx-color-surface: var(--color-surface);
   --sx-color-surface-dim: var(--color-slate-50);
-  --sx-color-surface-bright: var(--color-white);
+  --sx-color-surface-bright: var(--color-surface);
   --sx-color-surface-container: var(--color-slate-50);
   --sx-color-surface-container-low: var(--color-slate-50);
   --sx-color-surface-container-high: var(--color-slate-100);
@@ -160,7 +197,9 @@ const {
   color: var(--color-slate-800) !important;
   font-weight: 600 !important;
   box-shadow: var(--shadow-xs) !important;
-  transition: border-color 0.18s ease, background-color 0.18s ease !important;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease !important;
 }
 
 .sx-vue-calendar-wrapper :deep(.sx__view-selection-selected-item:hover) {
@@ -184,7 +223,9 @@ const {
   font-size: 0.9286rem !important;
   font-weight: 500 !important;
   color: var(--color-slate-700) !important;
-  transition: background-color 0.15s ease, color 0.15s ease !important;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease !important;
 }
 
 .sx-vue-calendar-wrapper :deep(.sx__view-selection-item:hover) {

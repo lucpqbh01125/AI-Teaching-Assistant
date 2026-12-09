@@ -6,6 +6,8 @@
  */
 
 const RELOAD_FLAG_KEY = 'app_stale_chunk_reloaded'
+let isInstalled = false
+let inMemoryReloaded = false
 
 function isChunkLoadError(error) {
   const message = String(error?.message || error || '').toLowerCase()
@@ -19,21 +21,24 @@ function isChunkLoadError(error) {
 }
 
 function reloadOnceForStaleChunk(targetPath) {
-  if (typeof window === 'undefined') return
+  if (typeof window === 'undefined' || inMemoryReloaded) return
   try {
     const key = `${RELOAD_FLAG_KEY}:${targetPath || window.location.pathname}`
     if (window.sessionStorage.getItem(key)) {
       return
     }
     window.sessionStorage.setItem(key, '1')
+    inMemoryReloaded = true
     window.location.reload()
   } catch {
-    window.location.reload()
+    // Avoid infinite reload loop if sessionStorage is unavailable (e.g. Safari Private Mode)
+    inMemoryReloaded = true
   }
 }
 
 export function installStaleChunkReload(router) {
-  if (typeof window === 'undefined') return
+  if (typeof window === 'undefined' || isInstalled) return
+  isInstalled = true
 
   window.addEventListener('vite:preloadError', (event) => {
     event.preventDefault()

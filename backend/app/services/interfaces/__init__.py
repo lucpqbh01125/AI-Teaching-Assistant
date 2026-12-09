@@ -11,6 +11,7 @@ from .message_service_interface import MessageServiceInterface
 from .notification_service_interface import NotificationServiceInterface
 from .reminder_service_interface import ReminderServiceInterface
 from .stats_service_interface import StatsServiceInterface
+from .support_service_interface import SupportServiceInterface
 from .template_service_interface import TemplateServiceInterface
 from .trash_service_interface import TrashServiceInterface
 from .user_service_interface import UserServiceInterface
@@ -27,6 +28,7 @@ __all__ = [
     "TemplateServiceInterface",
     "MessageServiceInterface",
     "StatsServiceInterface",
+    "SupportServiceInterface",
     "TrashServiceInterface",
     "FileServiceInterface",
     "ReminderServiceInterface",

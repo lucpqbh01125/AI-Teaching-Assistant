@@ -6,6 +6,8 @@
         variant="text"
         density="compact"
         class="notif-bell-btn"
+        :title="t('notifications.title')"
+        :aria-label="t('notifications.title')"
         v-bind="props"
         :disabled="loading"
       >
@@ -34,16 +36,13 @@
           variant="text"
           size="x-small"
           color="primary"
+          :loading="isMarkingAll"
+          :disabled="isMarkingAll"
           @click="handleMarkAllRead"
         >
-          {{ t('notifications.markAllRead', 'Mark all read') }}
+          {{ t('notifications.markAllRead') }}
         </v-btn>
-        <v-chip
-          v-if="unreadCount > 0"
-          size="x-small"
-          color="primary"
-          variant="tonal"
-        >
+        <v-chip v-if="unreadCount > 0" size="x-small" color="primary" variant="tonal">
           {{ t('notifications.unreadCount', { count: unreadCount }) }}
         </v-chip>
       </v-card-title>
@@ -51,14 +50,34 @@
       <v-card-text class="notif-menu-body">
         <v-progress-linear v-if="loading" indeterminate color="primary" class="mb-2" />
 
+        <VNoData
+          v-else-if="error && notifications.length === 0"
+          variant="notifications"
+          compact
+          :title="t('errors.unexpected')"
+          :action-label="t('common.retry')"
+          :action-icon="APP_ICONS.REFRESH"
+          @action="loadNotifications"
+        />
+
         <div v-else-if="notifications.length">
+          <div v-if="error" class="notif-inline-error">
+            <span>{{ t('errors.loadFailed') }}</span>
+            <v-btn variant="text" size="x-small" color="primary" @click="loadNotifications">
+              {{ t('common.retry') }}
+            </v-btn>
+          </div>
           <div
             v-for="(n, index) in notifications"
             :key="n.id"
+            role="button"
+            tabindex="0"
             class="notification-item"
-            :class="{ updating: updatingIds.has(n.id) }"
+            :class="{ updating: updatingIds.has(String(n.id)) }"
             :style="{ marginBottom: index === notifications.length - 1 ? '0' : '0.5714rem' }"
             @click="onSelectNotification(n)"
+            @keydown.enter.prevent="onSelectNotification(n)"
+            @keydown.space.prevent="onSelectNotification(n)"
           >
             <div class="notification-avatar-wrapper">
               <div
@@ -76,10 +95,13 @@
 
             <div class="notification-content">
               <div class="notification-header">
-                <span class="notification-title" :class="{ 'read-title': !isNotificationUnread(n) }">
+                <span
+                  class="notification-title"
+                  :class="{ 'read-title': !isNotificationUnread(n) }"
+                >
                   {{ n.title }}
                 </span>
-                <span class="notification-time">{{ formatTimeAgo(n.created_at) }}</span>
+                <span class="notification-time">{{ formatTimeAgo(n.created_at, nowTick) }}</span>
               </div>
               <div class="notification-message">{{ n.message }}</div>
             </div>
@@ -107,6 +129,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useNowTick } from '@/composables'
 import { APP_ICONS, BASE_COLORS } from '@/constants'
 import { useNotifications } from '@/modules/Notification'
 import { useNotificationStore } from '@/stores'
@@ -118,6 +141,7 @@ import VIcon from '@/views/components/VIcon/VIcon.vue'
 import VNoData from '@/views/components/VNoData/VNoData.vue'
 
 const { t } = useI18n()
+const { nowTick } = useNowTick()
 const notificationStore = useNotificationStore()
 const menu = ref(false)
 
@@ -128,7 +152,9 @@ const {
   unreadCount,
   loading,
   isLoadingMore,
+  isMarkingAll,
   hasMore,
+  error,
   updatingIds,
   isNotificationUnread,
   loadNotifications,
@@ -195,6 +221,11 @@ async function onSelectNotification(notification) {
   background-color: var(--color-slate-50);
 }
 
+.notification-item:focus-visible {
+  outline: 2px solid var(--color-primary-500);
+  outline-offset: -2px;
+}
+
 .notification-item.updating {
   opacity: 0.6;
   pointer-events: none;
@@ -243,7 +274,22 @@ async function onSelectNotification(notification) {
   color: var(--color-slate-900);
   line-height: 1.4;
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin-right: 0.5714rem;
+}
+
+.notif-inline-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.625rem;
+  border-radius: var(--radius-sm, 0.5rem);
+  background: var(--color-danger-50, rgba(239, 68, 68, 0.08));
+  color: var(--color-danger-600, #dc2626);
+  font-size: 0.8125rem;
 }
 
 .read-title {
@@ -262,6 +308,7 @@ async function onSelectNotification(notification) {
   font-size: 0.8929rem;
   color: var(--color-slate-600);
   line-height: 1.5;
+  overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   line-clamp: 2;

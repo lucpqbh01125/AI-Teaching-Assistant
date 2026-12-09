@@ -1,9 +1,10 @@
-﻿<template>
+<template>
   <button
     type="button"
     class="v-language-switcher"
     :class="{ 'v-language-switcher--floating': floating }"
     :title="t('nav.switchLanguage')"
+    :aria-label="t('nav.switchLanguage')"
     @click="toggleLocale"
   >
     <VIcon :icon="APP_ICONS.TRANSLATE" size="1.1429rem" />

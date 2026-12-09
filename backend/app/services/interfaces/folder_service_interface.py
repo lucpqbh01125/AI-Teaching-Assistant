@@ -82,7 +82,7 @@ class FolderServiceInterface(ABC):
     def cleanup_expired_folders(
         self,
         *,
-        owner_id: Optional[int] = None,
+        owner_id: int,
         days: int = DEFAULT_TRASH_RETENTION_DAYS,
     ) -> Dict[str, Any]:
         raise NotImplementedError

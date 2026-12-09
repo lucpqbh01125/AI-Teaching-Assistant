@@ -18,11 +18,7 @@
           class="v-breadcrumb__sep"
         />
 
-        <span
-          v-if="isCurrent(index)"
-          class="v-breadcrumb__current"
-          aria-current="page"
-        >
+        <span v-if="isCurrent(index)" class="v-breadcrumb__current" aria-current="page">
           <VIcon v-if="item.icon" :icon="item.icon" size="1.0714rem" />
           <span class="v-breadcrumb__label">{{ item.label }}</span>
         </span>
@@ -80,9 +76,7 @@ const emit = defineEmits(['select'])
 const { t } = useI18n()
 const { breadcrumbs } = useBreadcrumb()
 
-const resolvedItems = computed(() =>
-  Array.isArray(props.items) ? props.items : breadcrumbs.value
-)
+const resolvedItems = computed(() => (Array.isArray(props.items) ? props.items : breadcrumbs.value))
 
 const isCurrent = (index) => index === resolvedItems.value.length - 1
 
@@ -146,7 +140,9 @@ const handleClick = (item) => {
   color: var(--color-slate-600);
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.16s ease, color 0.16s ease;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease;
 }
 
 .v-breadcrumb__link:hover {

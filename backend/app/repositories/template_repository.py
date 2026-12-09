@@ -39,22 +39,22 @@ class TemplateRepository(BaseRepository[Template], TemplateRepositoryInterface):
     def list_templates(
         self,
         *,
+        owner_id: int,
         skip: int = DEFAULT_SKIP,
         limit: int = DEFAULT_LIMIT,
         category: Optional[str] = None,
-        owner_id: Optional[int] = None,
     ) -> List[Template]:
-        query = self.db.query(Template)
+        query = self.db.query(Template).filter(Template.owner_id == owner_id)
         if category is not None:
             query = query.filter(Template.category == _normalize_category(category))
-        if owner_id is not None:
-            query = query.filter(Template.owner_id == owner_id)
         return (
             query.order_by(desc(Template.updated_at), desc(Template.id))
             .offset(skip)
             .limit(limit)
             .all()
         )
+
+    _UPDATABLE_FIELDS = frozenset({"name", "content", "category", "variables"})
 
     def update_owned(
         self, template_id: int, template_update: TemplateUpdate, owner_id: int
@@ -66,7 +66,8 @@ class TemplateRepository(BaseRepository[Template], TemplateRepositoryInterface):
         if "category" in update_data:
             update_data["category"] = _normalize_category(update_data["category"])
         for key, value in update_data.items():
-            setattr(db_template, key, value)
+            if key in self._UPDATABLE_FIELDS:
+                setattr(db_template, key, value)
         self.db.commit()
         self.db.refresh(db_template)
         return db_template

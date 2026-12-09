@@ -25,8 +25,9 @@ import { Chart as ChartJS, Filler } from 'chart.js'
 import { Line } from 'vue-chartjs'
 import '@/modules/Chart/chartConfig'
 import { APP_ICONS, BASE_COLORS, CHART_COLORS, ROUTES } from '@/constants'
-import { useUI } from '@/composables/useUI'
+import { useResponsive } from '@/composables'
 import { toLocalDateString } from '@/utils/date'
+import { parseToDate } from '@/utils/timezone'
 import VNoData from '@/views/components/VNoData/VNoData.vue'
 
 ChartJS.register(Filler)
@@ -43,7 +44,8 @@ const props = defineProps({
 })
 
 const { t } = useI18n()
-const { screenSize } = useUI()
+const { isMobile } = useResponsive()
+const screenSize = computed(() => ({ isMobile: isMobile.value }))
 const chartRef = ref(null)
 
 const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
@@ -67,7 +69,7 @@ watch(
   async () => {
     await nextTick()
     chartRef.value?.chart?.resize()
-  }
+  },
 )
 
 const chartData = computed(() => {
@@ -114,8 +116,8 @@ const chartData = computed(() => {
 
       const count = safeDocs.filter((doc) => {
         if (!doc.created_at) return false
-        const docDate = new Date(doc.created_at)
-        return !Number.isNaN(docDate.getTime()) && docDate >= monthStart && docDate <= monthEnd
+        const docDate = parseToDate(doc.created_at)
+        return Boolean(docDate) && docDate >= monthStart && docDate <= monthEnd
       }).length
       data.push(count)
     }
@@ -146,7 +148,7 @@ const chartData = computed(() => {
 })
 
 const hasUploadData = computed(() =>
-  Boolean(chartData.value?.datasets?.[0]?.data?.some((value) => Number(value) > 0))
+  Boolean(chartData.value?.datasets?.[0]?.data?.some((value) => Number(value) > 0)),
 )
 
 const chartOptions = computed(() => ({

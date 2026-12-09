@@ -32,7 +32,7 @@ export function useAuth() {
     })
     if (!confirmed) return false
 
-    authStore.clearSession()
+    authStore.logout()
     await router.push({ name: ROUTE_NAMES.AUTH })
     return true
   }

@@ -8,6 +8,7 @@ import {
   STORAGE_KEYS,
 } from '@/constants'
 import { translate } from '@/plugins/i18n'
+import { StorageService } from '@/services/storage.service'
 
 function isValidHexColor(color) {
   return typeof color === 'string' && HEX_COLOR_REGEX.test(color.trim())
@@ -21,22 +22,16 @@ function sanitizeTypeClass(type) {
 }
 
 function loadCustomColorsFromStorage() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEYS.CUSTOM_EVENT_COLORS)
-    if (!saved) return {}
-    const parsed = JSON.parse(saved)
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+  const parsed = StorageService.getJson(STORAGE_KEYS.CUSTOM_EVENT_COLORS, null)
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
 
-    const validated = {}
-    for (const [key, color] of Object.entries(parsed)) {
-      if (typeof key === 'string' && isValidHexColor(color)) {
-        validated[key.toLowerCase().trim()] = color.trim()
-      }
+  const validated = {}
+  for (const [key, color] of Object.entries(parsed)) {
+    if (typeof key === 'string' && isValidHexColor(color)) {
+      validated[key.toLowerCase().trim()] = color.trim()
     }
-    return validated
-  } catch {
-    return {}
   }
+  return validated
 }
 
 // Module-level singleton state so color updates stay synchronized across components
@@ -49,18 +44,14 @@ let activeRetryTimer = null
 let isApplyingStyles = false
 
 function saveCustomColors(colors) {
-  try {
-    localStorage.setItem(STORAGE_KEYS.CUSTOM_EVENT_COLORS, JSON.stringify(colors))
-  } catch {
-    // Ignore storage quota / private mode failures
-  }
+  StorageService.setJson(STORAGE_KEYS.CUSTOM_EVENT_COLORS, colors)
 }
 
 function generateConsistentColor(eventType) {
   const palette = availableColors.value
   let hash = 0
   for (let i = 0; i < eventType.length; i += 1) {
-    hash = ((hash << 5) - hash) + eventType.charCodeAt(i)
+    hash = (hash << 5) - hash + eventType.charCodeAt(i)
     hash &= hash
   }
   return palette[Math.abs(hash) % palette.length] || DEFAULT_EVENT_COLOR
@@ -75,10 +66,8 @@ export function useEventColors() {
     if (customEventColors[normalized]) return customEventColors[normalized]
     if (typeColorMap[normalized]) return typeColorMap[normalized]
 
-    const generated = generateConsistentColor(normalized)
-    customEventColors[normalized] = generated
-    saveCustomColors(customEventColors)
-    return generated
+    // Pure deterministic fallback (no reactive/localStorage mutation during computed reads)
+    return generateConsistentColor(normalized)
   }
 
   const isCustomEventType = (type) => {
@@ -166,7 +155,7 @@ export function useEventColors() {
       injectDynamicCSS()
 
       const eventElements = document.querySelectorAll(
-        '.sx__event, .sx__month-grid-event, .sx__week-event, .sx__day-event, [data-event-id]'
+        '.sx__event, .sx__month-grid-event, .sx__week-event, .sx__day-event, [data-event-id]',
       )
       if (eventElements.length === 0) return
 
@@ -179,7 +168,7 @@ export function useEventColors() {
 
         if (!event) {
           const titleEl = eventEl.querySelector(
-            '.sx__month-grid-event-title, .sx__week-event-title, .sx__day-event-title, .sx-event-title, .event-title'
+            '.sx__month-grid-event-title, .sx__week-event-title, .sx__day-event-title, .sx-event-title, .event-title',
           )
           const rawTitle = (titleEl?.textContent || eventEl.textContent || '')
             .trim()
@@ -193,7 +182,10 @@ export function useEventColors() {
 
         const color = getColorByType(event.type)
         const safeClass = `event-type-${sanitizeTypeClass(event.type)}`
-        if (eventEl.getAttribute('data-event-color') === color && eventEl.classList.contains(safeClass)) {
+        if (
+          eventEl.getAttribute('data-event-color') === color &&
+          eventEl.classList.contains(safeClass)
+        ) {
           return
         }
 
@@ -206,6 +198,11 @@ export function useEventColors() {
         eventEl.style.setProperty('border-color', color, 'important')
         eventEl.style.setProperty('border-inline-start-color', color, 'important')
         eventEl.style.setProperty('color', BASE_COLORS.white, 'important')
+        Array.from(eventEl.classList).forEach((cls) => {
+          if (cls.startsWith('event-type-') && cls !== safeClass) {
+            eventEl.classList.remove(cls)
+          }
+        })
         eventEl.classList.add(safeClass)
       })
     } finally {
@@ -232,7 +229,7 @@ export function useEventColors() {
     if (!Array.isArray(events) || events.length === 0) return
 
     const container = document.querySelector(
-      '.sx-vue-calendar-wrapper, .sx__calendar, .calendar-main'
+      '.sx-vue-calendar-wrapper, .sx__calendar, .calendar-main',
     )
     if (!container) return
 
@@ -244,9 +241,13 @@ export function useEventColors() {
           Array.from(m.addedNodes).some(
             (node) =>
               node.nodeType === Node.ELEMENT_NODE &&
-              (node.matches?.('.sx__event, .sx__month-grid-event, .sx__week-event, .sx__day-event') ||
-                node.querySelector?.('.sx__event, .sx__month-grid-event, .sx__week-event, .sx__day-event'))
-          )
+              (node.matches?.(
+                '.sx__event, .sx__month-grid-event, .sx__week-event, .sx__day-event',
+              ) ||
+                node.querySelector?.(
+                  '.sx__event, .sx__month-grid-event, .sx__week-event, .sx__day-event',
+                )),
+          ),
       )
       if (hasAddedEventNodes) {
         if (activeRetryTimer !== null) clearTimeout(activeRetryTimer)

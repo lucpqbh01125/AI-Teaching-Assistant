@@ -14,11 +14,7 @@
           >
             <h3>{{ faq.question }}</h3>
             <div class="faq-icon" :class="{ active: faq.isOpen }">
-              <VIcon
-                :icon="APP_ICONS.CHEVRON_DOWN"
-                size="1.25rem"
-                :color="BASE_COLORS.slate500"
-              />
+              <VIcon :icon="APP_ICONS.CHEVRON_DOWN" size="1.25rem" :color="BASE_COLORS.slate500" />
             </div>
           </button>
           <div class="faq-answer" :class="{ active: faq.isOpen }">
@@ -111,6 +107,11 @@ const { t } = useI18n()
   padding: 1rem 1.125rem;
   cursor: pointer;
   transition: background-color 0.18s ease;
+}
+
+.faq-question:focus-visible {
+  outline: 2px solid var(--color-primary-500);
+  outline-offset: -2px;
 }
 
 .faq-question h3 {

@@ -57,22 +57,32 @@ DEFAULT_SKIP = 0
 DEFAULT_LIMIT = 100
 MAX_LIMIT = 1000
 MAX_BULK_TRASH_ITEMS = 100
+MAX_REMINDER_BATCH_SIZE = 100
+TRASH_EMPTY_BATCH_SIZE = 500
 
 # Retention & reminder defaults
 DEFAULT_TRASH_RETENTION_DAYS = 30
 MAX_TRASH_RETENTION_DAYS = 365
 DEFAULT_REMINDER_MINUTES = 15
 MAX_REMINDER_MINUTES = 1440
-REMINDER_TOLERANCE_MINUTES = 5
 REMINDER_LOOKAHEAD_HOURS = 24
 DEFAULT_TIMEZONE_OFFSET_HOURS = 7
-REMINDER_POLL_INTERVAL_SECONDS = 60
 
 # Cache keys & TTLs (seconds)
-CACHE_KEY_SERVER_TIME = "server_time_info"
-CACHE_TTL_SERVER_TIME = 30
-CACHE_KEY_LAST_DOWNLOAD_PREFIX = "last_downloaded_file:user_"
-CACHE_TTL_LAST_DOWNLOAD = 5
+CACHE_PREFIX_REVOKED_JTI = "revoked_jti:"
+CACHE_PREFIX_RATE_LIMIT = "rate_limit:"
+CACHE_KEY_CHATBOT_USER_PREFIX = "chatbot_user_"
+SCHEDULER_LOCK_KEY = "scheduler:reminders_lock"
+SCHEDULER_LOCK_TTL_SECONDS = 50
+PROTECTED_CACHE_KEY_PREFIXES = (
+    CACHE_PREFIX_REVOKED_JTI,
+    CACHE_PREFIX_RATE_LIMIT,
+    SCHEDULER_LOCK_KEY,
+)
+REDIS_RECONNECT_INTERVAL_SECONDS = 30.0
+REDIS_FALLBACK_MAX_ENTRIES = 2048
+REDIS_SECURITY_FALLBACK_MAX_ENTRIES = 16384
+REDIS_SOCKET_TIMEOUT_SECONDS = 2
 
 # File handling
 DEFAULT_CONTENT_TYPE = "application/octet-stream"
@@ -92,9 +102,45 @@ FILE_TYPE_MAPPING = {
     "jpeg": "IMAGE",
     "png": "IMAGE",
     "gif": "IMAGE",
+    "webp": "IMAGE",
     "zip": "ARCHIVE",
     "rar": "ARCHIVE",
 }
+EXTENSION_MEDIA_TYPES = {
+    ".pdf": "application/pdf",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".doc": "application/msword",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    ".ppt": "application/vnd.ms-powerpoint",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".xls": "application/vnd.ms-excel",
+    ".txt": "text/plain; charset=utf-8",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+}
+FORBIDDEN_EXTENSIONS = frozenset(
+    {
+        ".php",
+        ".phtml",
+        ".html",
+        ".htm",
+        ".svg",
+        ".js",
+        ".mjs",
+        ".exe",
+        ".bat",
+        ".cmd",
+        ".sh",
+        ".ps1",
+        ".dll",
+        ".com",
+        ".jsp",
+        ".asp",
+        ".aspx",
+    }
+)
 UNKNOWN_FILE_TYPE = "UNKNOWN"
 
 # Stats / Charts
@@ -112,8 +158,31 @@ CHART_COLOR_SUCCESS_BORDER = "rgba(75, 192, 192, 1)"
 
 # Auth / Security
 TOKEN_TYPE_BEARER = "bearer"
+TOKEN_TYPE_ACCESS = "access"
+TOKEN_TYPE_REFRESH = "refresh"
+ALLOWED_JWT_ALGORITHMS = frozenset({"HS256", "HS384", "HS512"})
 PASSWORD_HASH_SCHEME = "bcrypt"
-HTTP_CLIENT_TIMEOUT_SECONDS = 15
+
+# Chatbot / Support / User defaults
+CHAT_ROLE_USER = "user"
+CHAT_ROLE_AI = "ai"
+CHAT_HISTORY_CONTEXT_LIMIT = 8
+CHAT_RAG_DOC_LIMIT = 15
+CHAT_RAG_UPCOMING_LIMIT = 5
+LLM_CONNECT_TIMEOUT_SECONDS = 5.0
+DEFAULT_UPCOMING_EVENTS_LIMIT = 10
+MAX_UPCOMING_EVENTS_LIMIT = 100
+SUPPORT_DEFAULT_CATEGORY = "general"
+SUPPORT_DEFAULT_STATUS = "open"
+DEFAULT_USER_ROLE = "lecturer"
+FORBIDDEN_ROLE_TITLES = frozenset({"admin", "administrator", "superuser", "root", "system"})
+DEFAULT_USER_PREFERENCES = {
+    "desktopReminders": True,
+    "soundAlerts": True,
+    "weeklyDigest": False,
+    "theme": "light",
+    "language": "vi",
+}
 
 # Template variable pattern
 TEMPLATE_VARIABLE_REGEX = r"\{\{([\w.]+)\}\}"
@@ -123,3 +192,5 @@ ERR_NOT_AUTHENTICATED = "Could not validate credentials"
 ERR_INVALID_CREDENTIALS = "Incorrect email or password"
 ERR_INTERNAL_SERVER = "Internal server error"
 ERR_FORBIDDEN = "You do not have permission to access this resource"
+ERR_RATE_LIMIT = "Too many requests. Please try again shortly."
+ERR_DOCUMENT_EXTRACTION_FAILED = "Unable to extract text from this document"

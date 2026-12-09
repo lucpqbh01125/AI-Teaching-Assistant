@@ -120,10 +120,6 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
-  shadow: {
-    type: Boolean,
-    default: false,
-  },
   uppercase: {
     type: Boolean,
     default: false,
@@ -154,7 +150,9 @@ const emit = defineEmits(['click'])
 
 const componentTag = computed(() => (props.to ? 'router-link' : 'button'))
 const isDisabled = computed(() => props.disabled || props.loading)
-const resolvedIconSize = computed(() => props.iconSize || ICON_SIZE_MAP[props.size] || ICON_SIZE_MAP.md)
+const resolvedIconSize = computed(
+  () => props.iconSize || ICON_SIZE_MAP[props.size] || ICON_SIZE_MAP.md,
+)
 const resolvedRightIcon = computed(() => {
   if (props.iconRight) return props.iconRight
   if (props.icon && props.iconPosition === 'right') return props.icon

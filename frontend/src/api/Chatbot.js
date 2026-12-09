@@ -1,5 +1,5 @@
 import { http } from '@/http'
-import { API_ENDPOINTS } from '@/constants'
+import { API_ENDPOINTS, CHATBOT_HTTP_TIMEOUT_MS } from '@/constants'
 
 export default {
   getHistory(params = {}, options = {}) {
@@ -16,6 +16,7 @@ export default {
       url: API_ENDPOINTS.CHATBOT.MESSAGES,
       method: 'POST',
       data,
+      timeout: CHATBOT_HTTP_TIMEOUT_MS,
       ...options,
     })
   },

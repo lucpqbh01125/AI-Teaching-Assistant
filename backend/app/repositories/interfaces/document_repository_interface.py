@@ -38,6 +38,7 @@ class DocumentRepositoryInterface(BaseRepositoryInterface[Document]):
         *,
         include_deleted: bool = False,
         folder_id: Optional[Union[int, str]] = None,
+        load_folder: bool = True,
     ) -> List[Document]:
         raise NotImplementedError
 
@@ -53,6 +54,10 @@ class DocumentRepositoryInterface(BaseRepositoryInterface[Document]):
 
     @abstractmethod
     def update_document(self, document: Document, document_update: DocumentUpdate) -> Document:
+        raise NotImplementedError
+
+    @abstractmethod
+    def claim_for_processing(self, document_id: int) -> bool:
         raise NotImplementedError
 
     @abstractmethod
@@ -89,6 +94,47 @@ class DocumentRepositoryInterface(BaseRepositoryInterface[Document]):
         set_folder: bool = False,
         commit: bool = True,
     ) -> Document:
+        raise NotImplementedError
+
+    @abstractmethod
+    def bulk_soft_delete_by_ids(
+        self,
+        document_ids: Sequence[int],
+        *,
+        owner_id: int,
+        deleted_at: Optional[datetime] = None,
+        commit: bool = False,
+    ) -> int:
+        raise NotImplementedError
+
+    @abstractmethod
+    def bulk_restore_by_ids(
+        self,
+        document_ids: Sequence[int],
+        *,
+        owner_id: int,
+        commit: bool = False,
+    ) -> int:
+        raise NotImplementedError
+
+    @abstractmethod
+    def bulk_hard_delete_by_ids(
+        self,
+        document_ids: Sequence[int],
+        *,
+        owner_id: int,
+        commit: bool = False,
+    ) -> int:
+        raise NotImplementedError
+
+    @abstractmethod
+    def bulk_hard_delete_by_folder_ids(
+        self,
+        folder_ids: Sequence[int],
+        *,
+        owner_id: int,
+        commit: bool = False,
+    ) -> int:
         raise NotImplementedError
 
     @abstractmethod

@@ -1,15 +1,19 @@
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { TrashApi } from '@/api'
 import { useListQuery } from '@/composables'
 import { APP_DOM_EVENTS, PAGINATION, TRASH_ITEM_TYPE, TRASH_RETENTION_DAYS } from '@/constants'
 import { translate } from '@/plugins/i18n'
 import ToastService from '@/services/toast.service'
 import { formatDate } from '@/utils/date'
-import { extractApiErrorMessage } from '@/utils/error'
+import { extractApiErrorMessage, isCanceledError } from '@/utils/error'
 import { formatFileSize, getFileType } from '@/utils/file'
-import { normalizeListResponse } from '@/utils/list'
+import { createInvalidResponseError, normalizeListResponse } from '@/utils/list'
 import { logger } from '@/utils/logger'
+import { parseToDate } from '@/utils/timezone'
 import { normalizeTrashItem } from './trashMapper'
+
+const MAX_BULK_DELETE_BATCH = 100
+const RESTORE_CONCURRENCY = 5
 
 export function getTrashItemKey(item) {
   return `${item.type}-${item.id}`
@@ -17,24 +21,69 @@ export function getTrashItemKey(item) {
 
 export function useTrash() {
   const search = ref('')
-  const mutating = ref(false)
+  const isBulkMutating = ref(false)
+  const mutatingKeys = ref(new Set())
+  let isUnmounted = false
+
+  const setItemMutating = (key, active) => {
+    const next = new Set(mutatingKeys.value)
+    if (active) {
+      next.add(key)
+    } else {
+      next.delete(key)
+    }
+    mutatingKeys.value = next
+  }
 
   const trashList = useListQuery({
     limit: PAGINATION.MAX_LIMIT,
     getKey: getTrashItemKey,
     fetcher: async (params, options) => {
-      const [docRaw, folderRaw] = await Promise.all([
+      const [docResult, folderResult] = await Promise.allSettled([
         TrashApi.getDocuments(params, options),
         TrashApi.getFolders(params, options),
       ])
 
-      const docItems = normalizeListResponse(docRaw).items.map((doc) =>
-        normalizeTrashItem(doc, TRASH_ITEM_TYPE.DOCUMENT)
-      )
+      const docFailed = docResult.status !== 'fulfilled'
+      const folderFailed = folderResult.status !== 'fulfilled'
+      if (docFailed && folderFailed) {
+        throw docResult.reason || folderResult.reason
+      }
 
-      const folderItems = normalizeListResponse(folderRaw).items.map((folder) =>
-        normalizeTrashItem(folder, TRASH_ITEM_TYPE.FOLDER)
-      )
+      let docItems = []
+      let folderItems = []
+      let partialError = null
+
+      if (!docFailed) {
+        try {
+          docItems = normalizeListResponse(docResult.value).items.map((doc) =>
+            normalizeTrashItem(doc, TRASH_ITEM_TYPE.DOCUMENT),
+          )
+        } catch (err) {
+          partialError = err
+        }
+      } else if (!isCanceledError(docResult.reason)) {
+        partialError = docResult.reason
+      }
+
+      if (!folderFailed) {
+        try {
+          folderItems = normalizeListResponse(folderResult.value).items.map((folder) =>
+            normalizeTrashItem(folder, TRASH_ITEM_TYPE.FOLDER),
+          )
+        } catch (err) {
+          partialError = partialError || err
+        }
+      } else if (!isCanceledError(folderResult.reason)) {
+        partialError = partialError || folderResult.reason
+      }
+
+      if (partialError && docItems.length === 0 && folderItems.length === 0) {
+        throw partialError
+      }
+      if (partialError && !isUnmounted) {
+        logger.warn('useTrash', 'Partial failure loading trash list', partialError)
+      }
 
       const combined = [...docItems, ...folderItems]
       return { items: combined, total: combined.length }
@@ -45,12 +94,13 @@ export function useTrash() {
   })
 
   const documents = trashList.items
-  const processing = computed(() => trashList.loading.value || mutating.value)
+  const loading = trashList.loading
+  const error = trashList.error
+  const processing = computed(() => trashList.loading.value || isBulkMutating.value)
 
   const getAutoDeleteInfo = (deletedAt, mode = 'date') => {
-    if (!deletedAt) return '—'
-    const deletedDate = new Date(deletedAt)
-    if (Number.isNaN(deletedDate.getTime())) return '—'
+    const deletedDate = parseToDate(deletedAt)
+    if (!deletedDate) return '—'
 
     const autoDeleteDate = new Date(deletedDate)
     autoDeleteDate.setDate(autoDeleteDate.getDate() + TRASH_RETENTION_DAYS)
@@ -68,15 +118,19 @@ export function useTrash() {
   const fetchDocuments = () => trashList.fetch()
 
   const handleRestore = async (item) => {
-    if (!item?.id) return
-    mutating.value = true
+    if (!item?.id || isBulkMutating.value) return false
+    const key = getTrashItemKey(item)
+    if (mutatingKeys.value.has(key)) return false
+    setItemMutating(key, true)
     try {
       if (item.type === TRASH_ITEM_TYPE.FOLDER) {
         await TrashApi.restoreFolder(item.id, { silentError: true })
       } else {
         await TrashApi.restoreDocument(item.id, { folder_id: null }, { silentError: true })
       }
+      if (isUnmounted) return false
       await fetchDocuments()
+      if (isUnmounted) return false
       ToastService.success(translate('trash.messages.restoreSuccess'))
       window.dispatchEvent(
         new CustomEvent(APP_DOM_EVENTS.DOCUMENT_RESTORED, {
@@ -85,36 +139,53 @@ export function useTrash() {
             type: item.type,
             name: item.type === TRASH_ITEM_TYPE.FOLDER ? item.name : item.original_name,
           },
-        })
+        }),
       )
-    } catch (error) {
-      logger.error('useTrash', 'Failed to restore item', error)
-      ToastService.error(extractApiErrorMessage(error, translate('trash.messages.restoreFailed')))
+      return true
+    } catch (err) {
+      if (!isCanceledError(err) && !isUnmounted) {
+        logger.error('useTrash', 'Failed to restore item', err)
+        ToastService.error(extractApiErrorMessage(err, translate('trash.messages.restoreFailed')))
+      }
+      return false
     } finally {
-      mutating.value = false
+      if (!isUnmounted) {
+        setItemMutating(key, false)
+      }
     }
   }
 
   const handleRestoreBulk = async (items) => {
-    if (!Array.isArray(items) || items.length === 0) {
+    if (!Array.isArray(items) || items.length === 0 || isBulkMutating.value) {
       return { success: false, successCount: 0, failCount: 0, total: 0 }
     }
-    mutating.value = true
+    isBulkMutating.value = true
     try {
-      const results = await Promise.allSettled(
-        items.map((item) =>
-          item.type === TRASH_ITEM_TYPE.FOLDER
-            ? TrashApi.restoreFolder(item.id, { silentError: true })
-            : TrashApi.restoreDocument(item.id, { folder_id: null }, { silentError: true })
-        )
-      )
+      let successCount = 0
+      let failCount = 0
 
-      const successCount = results.filter((r) => r.status === 'fulfilled').length
-      const failCount = results.length - successCount
+      for (let i = 0; i < items.length; i += RESTORE_CONCURRENCY) {
+        if (isUnmounted) break
+        const batch = items.slice(i, i + RESTORE_CONCURRENCY)
+        const results = await Promise.allSettled(
+          batch.map((item) =>
+            item.type === TRASH_ITEM_TYPE.FOLDER
+              ? TrashApi.restoreFolder(item.id, { silentError: true })
+              : TrashApi.restoreDocument(item.id, { folder_id: null }, { silentError: true }),
+          ),
+        )
+        const batchSuccess = results.filter((r) => r.status === 'fulfilled').length
+        successCount += batchSuccess
+        failCount += results.length - batchSuccess
+      }
+
+      if (isUnmounted) {
+        return { success: false, successCount, failCount, total: items.length }
+      }
 
       if (successCount > 0) {
         window.dispatchEvent(
-          new CustomEvent(APP_DOM_EVENTS.DOCUMENT_RESTORED, { detail: { count: successCount } })
+          new CustomEvent(APP_DOM_EVENTS.DOCUMENT_RESTORED, { detail: { count: successCount } }),
         )
       }
 
@@ -126,83 +197,144 @@ export function useTrash() {
         total: items.length,
       }
     } finally {
-      mutating.value = false
+      if (!isUnmounted) {
+        isBulkMutating.value = false
+      }
     }
   }
 
   const handleHardDelete = async (item) => {
-    if (!item?.id) return
-    mutating.value = true
+    if (!item?.id || isBulkMutating.value) return false
+    const targetKey = getTrashItemKey(item)
+    if (mutatingKeys.value.has(targetKey)) return false
+    setItemMutating(targetKey, true)
     try {
-      await TrashApi.hardDeleteBulk({ items: [{ id: item.id, type: item.type }] }, { silentError: true })
-      const targetKey = getTrashItemKey(item)
+      await TrashApi.hardDeleteBulk(
+        { items: [{ id: item.id, type: item.type }] },
+        { silentError: true },
+      )
+      if (isUnmounted) return false
       documents.value = documents.value.filter((d) => getTrashItemKey(d) !== targetKey)
+      trashList.total.value = documents.value.length
       ToastService.success(translate('trash.messages.deleteSuccess'))
-    } catch (error) {
-      logger.error('useTrash', 'Hard delete failed', error)
-      ToastService.error(extractApiErrorMessage(error, translate('trash.messages.deleteFailed')))
+      return true
+    } catch (err) {
+      if (!isCanceledError(err) && !isUnmounted) {
+        logger.error('useTrash', 'Hard delete failed', err)
+        ToastService.error(extractApiErrorMessage(err, translate('trash.messages.deleteFailed')))
+      }
+      return false
     } finally {
-      mutating.value = false
+      if (!isUnmounted) {
+        setItemMutating(targetKey, false)
+      }
     }
   }
 
   const handleHardDeleteBulk = async (items) => {
-    if (!Array.isArray(items) || items.length === 0) {
+    if (!Array.isArray(items) || items.length === 0 || isBulkMutating.value) {
       return { success: false, count: 0, failedCount: 0 }
     }
-    mutating.value = true
+    isBulkMutating.value = true
     try {
-      const payload = items.map((item) => ({ id: item.id, type: item.type }))
-      const res = await TrashApi.hardDeleteBulk({ items: payload }, { silentError: true })
+      const deletedKeys = new Set()
+      let totalFailed = 0
+      let lastWarnMessage = ''
 
-      const deletedList = Array.isArray(res?.deleted_items) ? res.deleted_items : items
-      const deletedKeys = new Set(deletedList.map((d) => `${d.type}-${d.id}`))
-      documents.value = documents.value.filter((d) => !deletedKeys.has(getTrashItemKey(d)))
+      for (let i = 0; i < items.length; i += MAX_BULK_DELETE_BATCH) {
+        if (isUnmounted) break
+        const chunk = items.slice(i, i + MAX_BULK_DELETE_BATCH)
+        const payload = chunk.map((item) => ({ id: item.id, type: item.type }))
+        const res = await TrashApi.hardDeleteBulk({ items: payload }, { silentError: true })
+        if (
+          !res ||
+          typeof res !== 'object' ||
+          Array.isArray(res) ||
+          !Array.isArray(res.deleted_items)
+        ) {
+          throw createInvalidResponseError('Invalid bulk hard-delete response payload')
+        }
+        res.deleted_items.forEach((d) => deletedKeys.add(`${d.type}-${d.id}`))
 
-      const failedCount = Number(res?.failed_to_delete ?? 0)
-      if (failedCount > 0) {
-        ToastService.warning(res?.message || translate('trash.messages.deleteFailed'))
+        const failedCount = Number(res.failed_to_delete ?? 0)
+        if (Number.isFinite(failedCount) && failedCount > 0) {
+          totalFailed += failedCount
+          lastWarnMessage = res.message || translate('trash.messages.deleteFailed')
+        }
       }
+
+      if (isUnmounted) {
+        return { success: false, count: 0, failedCount: totalFailed }
+      }
+
+      documents.value = documents.value.filter((d) => !deletedKeys.has(getTrashItemKey(d)))
+      trashList.total.value = documents.value.length
+
       return {
         success: deletedKeys.size > 0,
         count: deletedKeys.size,
-        failedCount,
+        failedCount: totalFailed,
+        warnMessage: lastWarnMessage,
       }
     } finally {
-      mutating.value = false
+      if (!isUnmounted) {
+        isBulkMutating.value = false
+      }
     }
   }
 
   const handleEmptyTrash = async () => {
-    mutating.value = true
+    if (isBulkMutating.value) return false
+    isBulkMutating.value = true
     try {
       await TrashApi.emptyTrash({ silentError: true })
+      if (isUnmounted) return false
       documents.value = []
+      trashList.total.value = 0
       ToastService.success(translate('trash.messages.deleteSuccess'))
       return true
-    } catch (error) {
-      logger.error('useTrash', 'Empty trash failed', error)
-      ToastService.error(extractApiErrorMessage(error, translate('trash.messages.deleteFailed')))
+    } catch (err) {
+      if (!isCanceledError(err) && !isUnmounted) {
+        logger.error('useTrash', 'Empty trash failed', err)
+        ToastService.error(extractApiErrorMessage(err, translate('trash.messages.deleteFailed')))
+      }
       return false
     } finally {
-      mutating.value = false
+      if (!isUnmounted) {
+        isBulkMutating.value = false
+      }
     }
   }
 
   const filteredDocuments = computed(() => {
-    const query = search.value.trim().toLowerCase()
+    const query = String(search.value ?? '')
+      .trim()
+      .toLowerCase()
     if (!query) return documents.value
-    return documents.value.filter((item) => item.displayName.toLowerCase().includes(query))
+    return documents.value.filter((item) =>
+      String(item.displayName ?? '')
+        .toLowerCase()
+        .includes(query),
+    )
   })
 
-  onMounted(fetchDocuments)
-  onUnmounted(trashList.abort)
+  onMounted(() => {
+    isUnmounted = false
+    fetchDocuments()
+  })
+  onBeforeUnmount(() => {
+    isUnmounted = true
+    trashList.abort()
+  })
 
   return {
     documents,
     filteredDocuments,
     search,
+    loading,
+    error,
     processing,
+    mutatingKeys,
     fetchDocuments,
     formatSize: formatFileSize,
     formatDate: (dateStr) => formatDate(dateStr),

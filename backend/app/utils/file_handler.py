@@ -11,9 +11,12 @@ from fastapi import UploadFile
 from core.config import settings
 from core.constants import (
     BYTES_PER_KB,
+    DEFAULT_CONTENT_TYPE,
+    EXTENSION_MEDIA_TYPES,
     FILE_SIZE_UNITS,
     FILE_TYPE_MAPPING,
     FILE_UPLOAD_CHUNK_SIZE,
+    FORBIDDEN_EXTENSIONS,
     UNKNOWN_FILE_TYPE,
 )
 from core.exceptions import BadRequestError
@@ -21,24 +24,39 @@ from core.exceptions import BadRequestError
 logger = logging.getLogger(__name__)
 
 # Magic-byte signatures by file extension
+_OLE2_SIGNATURE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 _MAGIC_SIGNATURES = {
     ".pdf": (b"%PDF-",),
     ".docx": (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08"),
+    ".doc": (_OLE2_SIGNATURE,),
     ".pptx": (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08"),
+    ".ppt": (_OLE2_SIGNATURE,),
     ".xlsx": (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08"),
+    ".xls": (_OLE2_SIGNATURE,),
     ".png": (b"\x89PNG\r\n\x1a\n",),
     ".jpg": (b"\xff\xd8\xff",),
     ".jpeg": (b"\xff\xd8\xff",),
     ".webp": (b"RIFF",),
 }
+_TEXT_PROBE_BYTES = 4096
 
 
 def sanitize_filename(filename: Optional[str]) -> str:
-    """Strip directory components and null bytes from a user-supplied filename."""
+    """Strip directory components (both POSIX and Windows), null bytes, and control chars."""
     if not filename:
         return ""
-    cleaned = filename.replace("\x00", "").strip()
-    return Path(cleaned).name
+    cleaned = "".join(ch for ch in filename if ord(ch) >= 32 and ord(ch) != 127)
+    cleaned = cleaned.replace("\\", "/").strip()
+    name = Path(cleaned).name.strip()
+    if name in {"", ".", ".."}:
+        return ""
+    return name
+
+
+def get_safe_media_type(filename: Optional[str]) -> str:
+    """Derive a safe server-side Content-Type strictly from the validated file extension."""
+    ext = get_file_extension(filename)
+    return EXTENSION_MEDIA_TYPES.get(ext, DEFAULT_CONTENT_TYPE)
 
 
 def get_file_extension(filename: Optional[str]) -> str:
@@ -93,13 +111,13 @@ def resolve_stored_file_path(stored_path: Optional[str]) -> Optional[Path]:
     Resolve a document's stored file_path (relative or legacy absolute) safely within UPLOAD_DIR.
     Returns None if the path escapes UPLOAD_DIR or is empty.
     """
-    if not stored_path:
+    if not stored_path or "\x00" in stored_path:
         return None
     base_resolved = settings.UPLOAD_DIR.resolve()
     raw = Path(stored_path)
     try:
         candidate = raw.resolve() if raw.is_absolute() else (base_resolved / raw).resolve()
-    except OSError:
+    except (OSError, ValueError):
         return None
     if candidate != base_resolved and base_resolved not in candidate.parents:
         logger.warning("Blocked file access outside UPLOAD_DIR: %s", stored_path)
@@ -120,7 +138,8 @@ def _validate_magic_bytes(file: UploadFile, ext: str) -> Optional[str]:
     """Verify that the uploaded file header matches its declared extension."""
     pos = file.file.tell()
     file.file.seek(0)
-    header = file.file.read(32)
+    probe_size = _TEXT_PROBE_BYTES if ext == ".txt" else 32
+    header = file.file.read(probe_size)
     file.file.seek(pos)
 
     if not header:
@@ -149,7 +168,7 @@ def validate_file(file: UploadFile) -> Optional[str]:
         return "Filename is required"
 
     ext = get_file_extension(safe_name)
-    if ext not in settings.ALLOWED_EXTENSIONS:
+    if ext in FORBIDDEN_EXTENSIONS or ext not in settings.ALLOWED_EXTENSIONS:
         allowed = ", ".join(settings.ALLOWED_EXTENSIONS)
         return f"Unsupported file format. Allowed formats: {allowed}"
 
@@ -163,14 +182,40 @@ def validate_file(file: UploadFile) -> Optional[str]:
     return _validate_magic_bytes(file, ext)
 
 
-def save_file(file: UploadFile, user_id: int) -> Tuple[str, int]:
+def stream_upload_to_path(file: UploadFile, dest_path: Path, max_size: Optional[int] = None) -> int:
+    """Stream an UploadFile to `dest_path` enforcing max byte size and cleaning up partial files on error."""
+    limit = max_size if max_size is not None else settings.MAX_FILE_SIZE
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+    file.file.seek(0)
+    bytes_written = 0
+    try:
+        with open(dest_path, "wb") as buffer:
+            while True:
+                chunk = file.file.read(FILE_UPLOAD_CHUNK_SIZE)
+                if not chunk:
+                    break
+                bytes_written += len(chunk)
+                if bytes_written > limit:
+                    raise BadRequestError(
+                        f"File size exceeds maximum limit of {limit / (1024 * 1024):.1f}MB"
+                    )
+                buffer.write(chunk)
+    except Exception:
+        if dest_path.exists():
+            dest_path.unlink(missing_ok=True)
+        raise
+    return bytes_written
+
+
+def save_file(file: UploadFile, user_id: int, *, skip_validation: bool = False) -> Tuple[str, int]:
     """
     Validate and save an uploaded document with a collision-free UUID filename.
     Returns (relative_file_path, bytes_written).
     """
-    error = validate_file(file)
-    if error:
-        raise BadRequestError(error)
+    if not skip_validation:
+        error = validate_file(file)
+        if error:
+            raise BadRequestError(error)
 
     upload_dir = settings.UPLOAD_DIR.resolve()
     upload_dir.mkdir(parents=True, exist_ok=True)
@@ -179,25 +224,7 @@ def save_file(file: UploadFile, user_id: int) -> Tuple[str, int]:
     unique_filename = f"{user_id}_{uuid.uuid4().hex}{ext}"
     full_path = resolve_safe_path(upload_dir, unique_filename)
 
-    file.file.seek(0)
-    bytes_written = 0
-    try:
-        with open(full_path, "wb") as buffer:
-            while True:
-                chunk = file.file.read(FILE_UPLOAD_CHUNK_SIZE)
-                if not chunk:
-                    break
-                bytes_written += len(chunk)
-                if bytes_written > settings.MAX_FILE_SIZE:
-                    raise BadRequestError(
-                        f"File size exceeds maximum limit of {settings.MAX_FILE_SIZE / (1024 * 1024):.1f}MB"
-                    )
-                buffer.write(chunk)
-    except Exception:
-        if full_path.exists():
-            full_path.unlink(missing_ok=True)
-        raise
-
+    bytes_written = stream_upload_to_path(file, full_path)
     return unique_filename, bytes_written
 
 

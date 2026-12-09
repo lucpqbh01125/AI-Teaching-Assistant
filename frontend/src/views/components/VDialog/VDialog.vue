@@ -2,9 +2,9 @@
   <v-dialog
     :model-value="modelValue"
     :max-width="maxWidth"
-    :persistent="persistent"
-    @update:model-value="$emit('update:modelValue', $event)"
-    @keydown.esc="!persistent && close()"
+    :persistent="persistent || !closable"
+    @update:model-value="handleModelUpdate"
+    @keydown.esc="!persistent && closable && close()"
   >
     <div class="ui-dialog-card">
       <header v-if="title || $slots.header" class="ui-dialog-card__header">
@@ -27,6 +27,7 @@
           icon-only
           :icon="APP_ICONS.CLOSE"
           :aria-label="t('common.close')"
+          :title="t('common.close')"
           @click="close"
         />
       </header>
@@ -48,7 +49,7 @@ import { APP_ICONS } from '@/constants'
 import VButton from '@/views/components/VButton/VButton.vue'
 import VIcon from '@/views/components/VIcon/VIcon.vue'
 
-defineProps({
+const props = defineProps({
   modelValue: {
     type: Boolean,
     default: false,
@@ -82,6 +83,10 @@ defineProps({
     type: Boolean,
     default: true,
   },
+  beforeClose: {
+    type: Function,
+    default: null,
+  },
   flush: {
     type: Boolean,
     default: false,
@@ -91,9 +96,22 @@ defineProps({
 const emit = defineEmits(['update:modelValue', 'close'])
 const { t } = useI18n()
 
-const close = () => {
+const close = async () => {
+  if (!props.closable) return
+  if (typeof props.beforeClose === 'function') {
+    const canClose = await props.beforeClose()
+    if (canClose === false) return
+  }
   emit('update:modelValue', false)
   emit('close')
+}
+
+const handleModelUpdate = async (value) => {
+  if (value === false) {
+    await close()
+    return
+  }
+  emit('update:modelValue', value)
 }
 </script>
 
@@ -181,6 +199,7 @@ const close = () => {
   color: var(--color-slate-900);
   line-height: 1.3;
   letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
 }
 
 .ui-dialog-card__subtitle {
@@ -188,6 +207,7 @@ const close = () => {
   font-size: 0.8571rem;
   color: var(--color-slate-500);
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .ui-dialog-card__body {

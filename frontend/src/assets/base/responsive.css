@@ -132,3 +132,30 @@ body {
     padding-bottom: calc(var(--bottom-nav-h) + var(--safe-bottom));
   }
 }
+
+/* Responsive Grid Utility Classes (minmax(0, 1fr) prevents overflow/ellipsis breakage) */
+.r-grid-2,
+.r-grid-3,
+.r-grid-4 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--grid-gap);
+}
+
+@media (min-width: 40rem) {
+  .r-grid-2,
+  .r-grid-3,
+  .r-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 64rem) {
+  .r-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .r-grid-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

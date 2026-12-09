@@ -16,6 +16,14 @@ const ConfirmService = {
       ...options,
     })
   },
+
+  warning(options = {}) {
+    return useFeedbackStore().openConfirm({
+      color: 'warning',
+      icon: APP_ICONS.ERROR_OUTLINE,
+      ...options,
+    })
+  },
 }
 
 export default ConfirmService

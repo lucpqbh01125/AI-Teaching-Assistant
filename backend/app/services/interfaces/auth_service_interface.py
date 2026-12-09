@@ -12,10 +12,6 @@ class AuthServiceInterface(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def login_for_access_token(self, user: User) -> str:
-        raise NotImplementedError
-
-    @abstractmethod
     def login_for_tokens(self, user: User) -> Dict[str, str]:
         raise NotImplementedError
 

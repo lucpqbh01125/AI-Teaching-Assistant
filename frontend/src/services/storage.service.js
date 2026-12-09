@@ -29,39 +29,45 @@ export const StorageService = Object.freeze({
       // Ignore storage remove errors in restricted environments
     }
   },
+
+  getJson(key, fallback = null) {
+    const raw = this.get(key, null)
+    if (raw === null) return fallback
+    try {
+      return JSON.parse(raw)
+    } catch {
+      return fallback
+    }
+  },
+
+  setJson(key, value) {
+    try {
+      this.set(key, JSON.stringify(value))
+    } catch {
+      // Ignore serialization / quota errors
+    }
+  },
 })
 
 export const TokenStorage = Object.freeze({
   get: () => StorageService.get(STORAGE_KEYS.JWT_TOKEN, null),
   set: (token) => StorageService.set(STORAGE_KEYS.JWT_TOKEN, token),
-  clear: () => StorageService.remove(STORAGE_KEYS.JWT_TOKEN),
+  getRefresh: () => StorageService.get(STORAGE_KEYS.REFRESH_TOKEN, null),
+  setRefresh: (token) => {
+    if (token) {
+      StorageService.set(STORAGE_KEYS.REFRESH_TOKEN, token)
+    } else {
+      StorageService.remove(STORAGE_KEYS.REFRESH_TOKEN)
+    }
+  },
+  clear: () => {
+    StorageService.remove(STORAGE_KEYS.JWT_TOKEN)
+    StorageService.remove(STORAGE_KEYS.REFRESH_TOKEN)
+  },
 })
 
 export const PreferenceStorage = Object.freeze({
   getSidebarCollapsed: () => StorageService.get(STORAGE_KEYS.SIDEBAR_COLLAPSED, 'false') === 'true',
   setSidebarCollapsed: (collapsed) =>
     StorageService.set(STORAGE_KEYS.SIDEBAR_COLLAPSED, Boolean(collapsed)),
-})
-
-export const ProfileMetaStorage = Object.freeze({
-  get(userKey) {
-    if (!userKey) return {}
-    const raw = StorageService.get(`ai_ta_profile_meta_${userKey}`, '')
-    if (!raw) return {}
-    try {
-      const parsed = JSON.parse(raw)
-      return parsed && typeof parsed === 'object' ? parsed : {}
-    } catch {
-      return {}
-    }
-  },
-
-  set(userKey, data) {
-    if (!userKey) return
-    try {
-      StorageService.set(`ai_ta_profile_meta_${userKey}`, JSON.stringify(data || {}))
-    } catch {
-      // Ignore serialization errors
-    }
-  },
 })

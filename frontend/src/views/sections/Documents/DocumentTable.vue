@@ -2,6 +2,14 @@
   <section class="files-container">
     <VLoadingState v-if="loading && items.length === 0" :message="t('common.loading')" />
     <VNoData
+      v-else-if="error && items.length === 0"
+      variant="documents"
+      :title="error"
+      :action-label="t('common.retry')"
+      :action-icon="APP_ICONS.REFRESH"
+      @action="$emit('retry')"
+    />
+    <VNoData
       v-else-if="!loading && items.length === 0"
       :variant="hasSearch ? 'search' : 'documents'"
       :action-label="hasSearch ? t('documents.clearFilter') : t('dashboard.heroQuickUpload')"
@@ -13,8 +21,12 @@
       <article
         v-for="item in items"
         :key="`${item.type}-${item.id}`"
+        role="button"
+        tabindex="0"
         class="file-card"
-        @click="item.type === 'folder' ? $emit('open-folder', item.id) : $emit('view-file', item)"
+        @click="openItem(item)"
+        @keydown.self.enter.prevent="openItem(item)"
+        @keydown.self.space.prevent="openItem(item)"
       >
         <div class="file-card__top">
           <div class="file-card__icon" :class="getItemBadgeClass(item)">
@@ -37,11 +49,12 @@
           </div>
         </div>
 
-        <div class="file-card__actions" @click.stop>
+        <div class="file-card__actions" @click.stop @keydown.enter.stop @keydown.space.stop>
           <template v-if="item.type === 'file'">
             <button
               type="button"
               class="card-action-btn card-action-btn--primary"
+              :disabled="isItemBusy(item)"
               :title="t('documents.processAi', 'Process with AI')"
               :aria-label="t('documents.processAi', 'Process with AI')"
               @click="$emit('process-file', item)"
@@ -51,6 +64,7 @@
             <button
               type="button"
               class="card-action-btn card-action-btn--primary"
+              :disabled="isItemBusy(item)"
               :title="t('common.download', 'Download')"
               :aria-label="t('common.download', 'Download')"
               @click="$emit('download-file', item)"
@@ -60,6 +74,7 @@
             <button
               type="button"
               class="card-action-btn card-action-btn--danger"
+              :disabled="isItemBusy(item)"
               :title="t('common.delete')"
               :aria-label="t('common.delete')"
               @click="$emit('delete-file', item)"
@@ -71,7 +86,9 @@
             <button
               type="button"
               class="card-action-btn card-action-btn--primary"
+              :disabled="isItemBusy(item)"
               :title="t('documents.newFile')"
+              :aria-label="t('documents.newFile')"
               @click="$emit('upload-folder', item)"
             >
               <VIcon :icon="APP_ICONS.UPLOAD" size="1.1429rem" />
@@ -79,7 +96,9 @@
             <button
               type="button"
               class="card-action-btn card-action-btn--danger"
+              :disabled="isItemBusy(item)"
               :title="t('common.delete')"
+              :aria-label="t('common.delete')"
               @click="$emit('delete-folder', item)"
             >
               <VIcon :icon="APP_ICONS.DELETE" size="1.1429rem" />
@@ -103,10 +122,12 @@
           <tr v-for="item in items" :key="`${item.type}-${item.id}`">
             <td class="file-cell">
               <div
+                role="button"
+                tabindex="0"
                 class="file-content"
-                @click="
-                  item.type === 'folder' ? $emit('open-folder', item.id) : $emit('view-file', item)
-                "
+                @click="openItem(item)"
+                @keydown.enter.prevent="openItem(item)"
+                @keydown.space.prevent="openItem(item)"
               >
                 <div class="icon-wrapper" :class="getItemBadgeClass(item)">
                   <VIcon
@@ -116,7 +137,10 @@
                 </div>
                 <div class="file-name-group">
                   <span class="file-name">{{ item.name }}</span>
-                  <span class="file-type-pill file-type-pill--inline" :class="getItemBadgeClass(item)">
+                  <span
+                    class="file-type-pill file-type-pill--inline"
+                    :class="getItemBadgeClass(item)"
+                  >
                     {{ getItemTypeTag(item) }}
                   </span>
                 </div>
@@ -129,65 +153,54 @@
                 <button
                   type="button"
                   class="table-action-btn"
+                  :disabled="isItemBusy(item)"
                   :title="t('documents.processAi', 'Process with AI')"
                   :aria-label="t('documents.processAi', 'Process with AI')"
                   @click="$emit('process-file', item)"
                 >
-                  <VIcon
-                    :icon="APP_ICONS.PROCESS"
-                    size="1.1rem"
-                    :color="BASE_COLORS.accent600"
-                  />
+                  <VIcon :icon="APP_ICONS.PROCESS" size="1.1rem" :color="BASE_COLORS.accent600" />
                 </button>
                 <button
                   type="button"
                   class="table-action-btn"
+                  :disabled="isItemBusy(item)"
                   :title="t('common.download', 'Download')"
                   :aria-label="t('common.download', 'Download')"
                   @click="$emit('download-file', item)"
                 >
-                  <VIcon
-                    :icon="APP_ICONS.DOWNLOAD"
-                    size="1.1rem"
-                    :color="BASE_COLORS.primary"
-                  />
+                  <VIcon :icon="APP_ICONS.DOWNLOAD" size="1.1rem" :color="BASE_COLORS.primary" />
                 </button>
                 <button
                   type="button"
                   class="table-action-btn"
+                  :disabled="isItemBusy(item)"
                   :title="t('common.delete')"
                   :aria-label="t('common.delete')"
                   @click="$emit('delete-file', item)"
                 >
-                  <VIcon
-                    :icon="APP_ICONS.DELETE"
-                    size="1.1rem"
-                    :color="BASE_COLORS.danger"
-                  />
+                  <VIcon :icon="APP_ICONS.DELETE" size="1.1rem" :color="BASE_COLORS.danger" />
                 </button>
               </template>
               <template v-else>
                 <button
                   type="button"
                   class="table-action-btn"
+                  :disabled="isItemBusy(item)"
+                  :title="t('documents.newFile')"
+                  :aria-label="t('documents.newFile')"
                   @click="$emit('upload-folder', item)"
                 >
-                  <VIcon
-                    :icon="APP_ICONS.UPLOAD"
-                    size="1.2857rem"
-                    :color="BASE_COLORS.primary"
-                  />
+                  <VIcon :icon="APP_ICONS.UPLOAD" size="1.2857rem" :color="BASE_COLORS.primary" />
                 </button>
                 <button
                   type="button"
                   class="table-action-btn"
+                  :disabled="isItemBusy(item)"
+                  :title="t('common.delete')"
+                  :aria-label="t('common.delete')"
                   @click="$emit('delete-folder', item)"
                 >
-                  <VIcon
-                    :icon="APP_ICONS.DELETE"
-                    size="1.2857rem"
-                    :color="BASE_COLORS.danger"
-                  />
+                  <VIcon :icon="APP_ICONS.DELETE" size="1.2857rem" :color="BASE_COLORS.danger" />
                 </button>
               </template>
             </td>
@@ -212,13 +225,15 @@ import VNoData from '@/views/components/VNoData/VNoData.vue'
 const props = defineProps({
   items: { type: Array, default: () => [] },
   loading: { type: Boolean, default: false },
+  error: { type: String, default: '' },
+  busyKeys: { type: Object, default: () => new Set() },
   viewMode: { type: String, default: 'list' },
   hasSearch: { type: Boolean, default: false },
   formatSize: { type: Function, required: true },
   formatDate: { type: Function, required: true },
 })
 
-defineEmits([
+const emit = defineEmits([
   'open-folder',
   'view-file',
   'download-file',
@@ -228,6 +243,7 @@ defineEmits([
   'delete-folder',
   'upload-new',
   'clear-filters',
+  'retry',
 ])
 
 const { t } = useI18n()
@@ -235,10 +251,23 @@ const { isMobile } = useResponsive()
 
 const showCardLayout = computed(() => props.viewMode === 'grid' || isMobile.value)
 
+const isItemBusy = (item) => {
+  const key = `${item.type === 'folder' ? 'folder' : 'file'}:${item.id}`
+  return Boolean(props.busyKeys?.has?.(key))
+}
+
+const openItem = (item) => {
+  if (item.type === 'folder') {
+    emit('open-folder', item.id)
+  } else {
+    emit('view-file', item)
+  }
+}
+
 const formatItemSize = (item) =>
   item.type === 'folder'
-    ? item.total_size_formatted || props.formatSize(item.total_size || 0)
-    : item.size_formatted || props.formatSize(item.file_size ?? item.size ?? 0)
+    ? item.total_size_formatted || props.formatSize(item.total_size ?? null)
+    : item.size_formatted || props.formatSize(item.file_size ?? item.size ?? null)
 
 const getItemTypeTag = (item) => {
   if (item.type === 'folder') return t('documents.filterFolder')
@@ -349,9 +378,22 @@ const getItemBadgeClass = (item) => resolveItemBadgeClass(item)
   transition: all 0.15s ease;
 }
 
-.table-action-btn:hover {
+.table-action-btn:hover:not(:disabled) {
   background-color: var(--color-slate-100);
   border-color: var(--color-slate-200);
+}
+
+.table-action-btn:disabled,
+.card-action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.file-card:focus-visible,
+.file-content:focus-visible {
+  outline: 2px solid var(--color-primary-500);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm, 0.5rem);
 }
 
 /* Visual Card Grid & Mobile Card List */

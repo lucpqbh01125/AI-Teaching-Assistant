@@ -1,5 +1,4 @@
-export const ACCEPTED_DOCUMENT_EXTENSIONS =
-  '.pdf,.docx,.pptx,.xlsx,.txt,.png,.jpg,.jpeg,.webp'
+export const ACCEPTED_DOCUMENT_EXTENSIONS = '.pdf,.docx,.pptx,.xlsx,.txt,.png,.jpg,.jpeg,.webp'
 
 export const DOCUMENT_UI_LIMITS = Object.freeze({
   MAX_TOP_FOLDERS: 4,
@@ -36,6 +35,7 @@ export const ACTIVITY_PRIORITY = Object.freeze({
 
 export const APP_DOM_EVENTS = Object.freeze({
   AUTH_UNAUTHORIZED: 'auth:unauthorized',
+  AUTH_TOKEN_REFRESHED: 'auth:token-refreshed',
   DOCUMENT_DELETED: 'document-deleted',
   DOCUMENT_RESTORED: 'document-restored',
   EVENTS_UPDATED: 'events-updated',

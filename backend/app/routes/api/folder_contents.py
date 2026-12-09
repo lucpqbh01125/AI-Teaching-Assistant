@@ -20,7 +20,7 @@ def get_folder_contents(
     pagination: PaginationParams = Depends(get_pagination),
     sort_by: SortBy = Query(default=SortBy.DATE_DESC),
     filter_by: FilterBy = Query(default=FilterBy.ALL),
-    search: Optional[str] = Query(default=None),
+    search: Optional[str] = Query(default=None, max_length=255),
     folder_content_service: FolderContentServiceInterface = Depends(
         get_folder_content_service
     ),
