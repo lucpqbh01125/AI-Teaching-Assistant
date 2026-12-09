@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <VDialog
     :model-value="modelValue"
     :title="t('documents.newFolder')"
@@ -95,6 +95,6 @@ const { t } = useI18n()
 
 .folder-file-input:hover {
   border-color: var(--color-primary-400);
-  background: var(--color-white);
+  background: var(--color-surface);
 }
 </style>

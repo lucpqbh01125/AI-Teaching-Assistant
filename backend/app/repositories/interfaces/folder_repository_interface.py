@@ -1,6 +1,7 @@
 """Folder repository contract."""
 
 from abc import abstractmethod
+from datetime import datetime
 from typing import Dict, List, Optional, Sequence
 
 from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP, DEFAULT_TRASH_RETENTION_DAYS
@@ -33,6 +34,10 @@ class FolderRepositoryInterface(BaseRepositoryInterface[Folder]):
         raise NotImplementedError
 
     @abstractmethod
+    def list_all_by_owner(self, owner_id: int) -> List[Folder]:
+        raise NotImplementedError
+
+    @abstractmethod
     def list_by_owner(
         self,
         owner_id: int,
@@ -59,7 +64,9 @@ class FolderRepositoryInterface(BaseRepositoryInterface[Folder]):
         raise NotImplementedError
 
     @abstractmethod
-    def soft_delete(self, folder: Folder, *, commit: bool = True) -> Folder:
+    def soft_delete(
+        self, folder: Folder, *, commit: bool = True, deleted_at: Optional[datetime] = None
+    ) -> Folder:
         raise NotImplementedError
 
     @abstractmethod

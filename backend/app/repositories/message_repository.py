@@ -1,4 +1,4 @@
-"""SQLAlchemy implementation of MessageRepositoryInterface."""
+"""SQLAlchemy implementation of MessageRepositoryInterface with owner_id isolation."""
 
 from typing import List, Optional
 
@@ -18,39 +18,51 @@ class MessageRepository(BaseRepository[Message], MessageRepositoryInterface):
     def __init__(self, db: Session) -> None:
         super().__init__(db, Message)
 
-    def create_message(self, message: MessageCreate) -> Message:
-        return self.add(Message(**message.model_dump()), commit=True)
+    def create_message(self, message: MessageCreate, owner_id: int) -> Message:
+        return self.add(Message(**message.model_dump(), owner_id=owner_id), commit=True)
+
+    def get_owned(self, message_id: int, owner_id: int) -> Optional[Message]:
+        return (
+            self.db.query(Message)
+            .filter(Message.id == message_id, Message.owner_id == owner_id)
+            .first()
+        )
 
     def list_by_thread(
         self,
         thread_id: str,
+        owner_id: int,
         skip: int = DEFAULT_SKIP,
         limit: int = DEFAULT_LIMIT,
     ) -> List[Message]:
         return (
             self.db.query(Message)
-            .filter(Message.threadId == thread_id)
-            .order_by(desc(Message.created_at))
+            .filter(Message.threadId == thread_id, Message.owner_id == owner_id)
+            .order_by(desc(Message.created_at), desc(Message.id))
             .offset(skip)
             .limit(limit)
             .all()
         )
 
     def list_messages(
-        self, skip: int = DEFAULT_SKIP, limit: int = DEFAULT_LIMIT
+        self,
+        owner_id: int,
+        skip: int = DEFAULT_SKIP,
+        limit: int = DEFAULT_LIMIT,
     ) -> List[Message]:
         return (
             self.db.query(Message)
-            .order_by(desc(Message.created_at))
+            .filter(Message.owner_id == owner_id)
+            .order_by(desc(Message.created_at), desc(Message.id))
             .offset(skip)
             .limit(limit)
             .all()
         )
 
     def update_message(
-        self, message_id: int, message_update: MessageUpdate
+        self, message_id: int, owner_id: int, message_update: MessageUpdate
     ) -> Optional[Message]:
-        db_message = self.get_by_id(message_id)
+        db_message = self.get_owned(message_id, owner_id)
         if db_message is None:
             return None
         for field, value in message_update.model_dump(exclude_unset=True).items():
@@ -59,29 +71,37 @@ class MessageRepository(BaseRepository[Message], MessageRepositoryInterface):
         self.db.refresh(db_message)
         return db_message
 
-    def delete_message(self, message_id: int) -> bool:
-        db_message = self.get_by_id(message_id)
+    def delete_message(self, message_id: int, owner_id: int) -> bool:
+        db_message = self.get_owned(message_id, owner_id)
         if db_message is None:
             return False
         self.delete(db_message, commit=True)
         return True
 
-    def count_by_thread(self, thread_id: str) -> int:
-        return self.db.query(Message).filter(Message.threadId == thread_id).count()
+    def count_by_thread(self, thread_id: str, owner_id: int) -> int:
+        return (
+            self.db.query(Message)
+            .filter(Message.threadId == thread_id, Message.owner_id == owner_id)
+            .count()
+        )
 
     def search_by_content_and_dname(
-        self, content: str, dName: str
+        self, owner_id: int, content: str, dName: str
     ) -> Optional[Message]:
         return (
             self.db.query(Message)
-            .filter(Message.content == content, Message.dName == dName)
+            .filter(
+                Message.owner_id == owner_id,
+                Message.content == content,
+                Message.dName == dName,
+            )
             .first()
         )
 
-    def delete_by_thread(self, thread_id: str) -> int:
+    def delete_by_thread(self, thread_id: str, owner_id: int) -> int:
         deleted_count = (
             self.db.query(Message)
-            .filter(Message.threadId == thread_id)
+            .filter(Message.threadId == thread_id, Message.owner_id == owner_id)
             .delete(synchronize_session=False)
         )
         self.db.commit()

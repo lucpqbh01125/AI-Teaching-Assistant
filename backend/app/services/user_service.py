@@ -1,11 +1,11 @@
-"""User business logic (registration and profile updates)."""
+"""User business logic (registration, profile metadata, and preferences updates)."""
 
 from typing import List, Optional
 
 from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP
 from core.exceptions import ConflictError
 from core.security import get_password_hash
-from models.user import User
+from models.user import DEFAULT_USER_PREFERENCES, User
 from repositories.interfaces.user_repository_interface import UserRepositoryInterface
 from schemas.user import UserCreate, UserUpdate
 from services.interfaces.user_service_interface import UserServiceInterface
@@ -44,5 +44,12 @@ class UserService(UserServiceInterface):
             existing = self._user_repo.get_by_email(new_email)
             if existing and existing.id != current_user.id:
                 raise ConflictError("Email is already in use")
+
+        if "preferences" in update_data and isinstance(update_data["preferences"], dict):
+            merged = dict(DEFAULT_USER_PREFERENCES)
+            if isinstance(current_user.preferences, dict):
+                merged.update(current_user.preferences)
+            merged.update(update_data["preferences"])
+            update_data["preferences"] = merged
 
         return self._user_repo.update_user(current_user, update_data)

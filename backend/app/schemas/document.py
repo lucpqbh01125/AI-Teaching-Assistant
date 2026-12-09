@@ -31,6 +31,7 @@ class DocumentInDB(DocumentBase):
     owner_id: int
     status: str
     folder_id: Optional[int] = None
+    processing_error: Optional[str] = None
     is_deleted: bool = False
     deleted_at: Optional[datetime] = None
     created_at: datetime
@@ -41,6 +42,7 @@ class DocumentInDB(DocumentBase):
 
 class DocumentResponse(DocumentInDB):
     folder_name: Optional[str] = None
+    has_extracted_text: bool = False
 
 
 class DocumentListResponse(BaseModel):

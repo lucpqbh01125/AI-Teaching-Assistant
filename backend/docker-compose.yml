@@ -1,15 +1,15 @@
 services:
   api:
     build: .
-    container_name: fastapi_app
-    restart: always
+    container_name: ai_ta_api
+    restart: unless-stopped
     env_file:
-      - .env.dev
+      - path: .env
+        required: false
     environment:
       - PYTHONPATH=/app/app
       - UPLOAD_DIR=/app/uploads
     ports:
       - "8000:8000"
     volumes:
-      - ./app:/app/app
       - ./uploads:/app/uploads

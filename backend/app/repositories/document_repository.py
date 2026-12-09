@@ -1,6 +1,6 @@
 """SQLAlchemy implementation of DocumentRepositoryInterface."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Sequence, Union
 
 from sqlalchemy import and_, desc
@@ -94,7 +94,7 @@ class DocumentRepository(BaseRepository[Document], DocumentRepositoryInterface):
                 owner_id, include_deleted=include_deleted, folder_id=folder_id
             )
             .options(joinedload(Document.folder))
-            .order_by(desc(Document.created_at))
+            .order_by(desc(Document.created_at), desc(Document.id))
             .offset(skip)
             .limit(limit)
             .all()
@@ -123,10 +123,46 @@ class DocumentRepository(BaseRepository[Document], DocumentRepositoryInterface):
         self.db.refresh(document)
         return document
 
-    def soft_delete(self, document: Document, *, commit: bool = True) -> Document:
+    def update_processing_result(
+        self,
+        document: Document,
+        *,
+        status: str,
+        extracted_text: Optional[str] = None,
+        processing_error: Optional[str] = None,
+    ) -> Document:
+        document.status = status
+        if extracted_text is not None:
+            document.extracted_text = extracted_text
+        document.processing_error = processing_error
+        self.db.commit()
+        self.db.refresh(document)
+        return document
+
+    def list_ready_with_text(self, owner_id: int, limit: int = 8) -> List[Document]:
+        return (
+            self.db.query(Document)
+            .filter(
+                Document.owner_id == owner_id,
+                Document.is_deleted.is_(False),
+                Document.extracted_text.isnot(None),
+                Document.extracted_text != "",
+            )
+            .order_by(desc(Document.updated_at), desc(Document.id))
+            .limit(limit)
+            .all()
+        )
+
+    def soft_delete(
+        self,
+        document: Document,
+        *,
+        commit: bool = True,
+        deleted_at: Optional[datetime] = None,
+    ) -> Document:
         document.status = DocumentStatus.DELETED.value
         document.is_deleted = True
-        document.deleted_at = utc_now()
+        document.deleted_at = deleted_at or utc_now()
         if commit:
             self.db.commit()
             self.db.refresh(document)
@@ -137,12 +173,17 @@ class DocumentRepository(BaseRepository[Document], DocumentRepositoryInterface):
         document: Document,
         folder_id: Optional[int] = None,
         *,
+        set_folder: bool = False,
         commit: bool = True,
     ) -> Document:
-        document.status = DocumentStatus.READY.value
+        document.status = (
+            DocumentStatus.READY.value
+            if document.extracted_text
+            else DocumentStatus.UPLOADED.value
+        )
         document.is_deleted = False
         document.deleted_at = None
-        if folder_id is not None:
+        if set_folder or folder_id is not None:
             document.folder_id = folder_id
         if commit:
             self.db.commit()
@@ -158,7 +199,7 @@ class DocumentRepository(BaseRepository[Document], DocumentRepositoryInterface):
         return (
             self._build_trash_query(owner_id)
             .options(joinedload(Document.folder))
-            .order_by(desc(Document.deleted_at))
+            .order_by(desc(Document.deleted_at), desc(Document.id))
             .offset(skip)
             .limit(limit)
             .all()
@@ -230,6 +271,6 @@ class DocumentRepository(BaseRepository[Document], DocumentRepositoryInterface):
         return (
             self.db.query(Document)
             .filter(and_(Document.owner_id == owner_id, Document.is_deleted.is_(False)))
-            .order_by(desc(Document.created_at))
+            .order_by(desc(Document.created_at), desc(Document.id))
             .first()
         )

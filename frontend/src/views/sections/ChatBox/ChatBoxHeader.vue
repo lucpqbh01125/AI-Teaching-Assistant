@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="chat-box-header">
     <div class="chat-box-header__brand">
       <div class="chat-box-header__avatar">
@@ -57,7 +57,7 @@ const displayTitle = computed(() => props.title || t('chatbot.title'))
   align-items: center;
   padding: 1rem 1.1429rem;
   border-bottom: 0.0714rem solid var(--color-slate-200);
-  background: var(--color-white);
+  background: var(--color-surface);
 }
 
 .chat-box-header__brand {

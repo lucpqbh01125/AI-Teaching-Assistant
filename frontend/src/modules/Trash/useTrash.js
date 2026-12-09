@@ -148,16 +148,42 @@ export function useTrash() {
 
   const handleHardDeleteBulk = async (items) => {
     if (!Array.isArray(items) || items.length === 0) {
-      return { success: false, count: 0 }
+      return { success: false, count: 0, failedCount: 0 }
     }
     mutating.value = true
     try {
       const payload = items.map((item) => ({ id: item.id, type: item.type }))
-      await TrashApi.hardDeleteBulk({ items: payload }, { silentError: true })
+      const res = await TrashApi.hardDeleteBulk({ items: payload }, { silentError: true })
 
-      const deletedKeys = new Set(items.map(getTrashItemKey))
+      const deletedList = Array.isArray(res?.deleted_items) ? res.deleted_items : items
+      const deletedKeys = new Set(deletedList.map((d) => `${d.type}-${d.id}`))
       documents.value = documents.value.filter((d) => !deletedKeys.has(getTrashItemKey(d)))
-      return { success: true, count: items.length }
+
+      const failedCount = Number(res?.failed_to_delete ?? 0)
+      if (failedCount > 0) {
+        ToastService.warning(res?.message || translate('trash.messages.deleteFailed'))
+      }
+      return {
+        success: deletedKeys.size > 0,
+        count: deletedKeys.size,
+        failedCount,
+      }
+    } finally {
+      mutating.value = false
+    }
+  }
+
+  const handleEmptyTrash = async () => {
+    mutating.value = true
+    try {
+      await TrashApi.emptyTrash({ silentError: true })
+      documents.value = []
+      ToastService.success(translate('trash.messages.deleteSuccess'))
+      return true
+    } catch (error) {
+      logger.error('useTrash', 'Empty trash failed', error)
+      ToastService.error(extractApiErrorMessage(error, translate('trash.messages.deleteFailed')))
+      return false
     } finally {
       mutating.value = false
     }
@@ -187,5 +213,6 @@ export function useTrash() {
     handleRestoreBulk,
     handleHardDelete,
     handleHardDeleteBulk,
+    handleEmptyTrash,
   }
 }

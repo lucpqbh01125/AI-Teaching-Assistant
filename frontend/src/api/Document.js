@@ -21,6 +21,32 @@ export default {
     })
   },
 
+  update(id, data, options = {}) {
+    return http({
+      url: API_ENDPOINTS.DOCUMENTS.BY_ID(id),
+      method: 'PUT',
+      data,
+      ...options,
+    })
+  },
+
+  move(id, folderId, options = {}) {
+    return http({
+      url: API_ENDPOINTS.DOCUMENTS.MOVE(id),
+      method: 'POST',
+      data: { folder_id: folderId },
+      ...options,
+    })
+  },
+
+  process(id, options = {}) {
+    return http({
+      url: API_ENDPOINTS.DOCUMENTS.PROCESS(id),
+      method: 'POST',
+      ...options,
+    })
+  },
+
   download(id, options = {}) {
     return http({
       url: API_ENDPOINTS.DOCUMENTS.DOWNLOAD(id),

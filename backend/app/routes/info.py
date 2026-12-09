@@ -1,10 +1,10 @@
-"""System utility & diagnostic routes (non-blocking sync handlers, authenticated cache clear)."""
+"""System utility & diagnostic routes with internal-key protection for cache clearing."""
 
 from fastapi import APIRouter, Depends, File, UploadFile
 
 from cache.redis_client import delete_cache, get_cache, set_cache
 from core.constants import CACHE_KEY_SERVER_TIME, CACHE_TTL_SERVER_TIME
-from dependencies.deps import get_current_user
+from dependencies.deps import get_current_user, require_internal_api_key
 from models.user import User
 from utils.datetime_utils import utc_now
 from utils.file_handler import sanitize_filename, validate_file
@@ -32,7 +32,7 @@ def get_server_time():
 @router.delete("/clear-cache/{key}")
 def clear_specific_cache(
     key: str,
-    _: User = Depends(get_current_user),
+    _: bool = Depends(require_internal_api_key),
 ):
     success = delete_cache(key)
     return {"success": success, "message": f"Cleared cache key: {key}"}

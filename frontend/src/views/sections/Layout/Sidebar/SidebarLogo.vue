@@ -1,5 +1,8 @@
 <template>
-  <div class="sidebar__logo" :class="{ 'sidebar__logo--collapsed': isSidebarCollapsed && isDesktop }">
+  <div
+    class="sidebar__logo"
+    :class="{ 'sidebar__logo--collapsed': isSidebarCollapsed && isDesktop }"
+  >
     <button
       type="button"
       class="sidebar__brand"
@@ -16,9 +19,10 @@
       type="button"
       class="sidebar__toggle"
       :title="toggleTitle"
+      :aria-label="toggleTitle"
       @click="$emit('toggle')"
     >
-      <VIcon :icon="toggleIcon" size="1.4286rem" />
+      <VIcon :icon="toggleIcon" size="1.125rem" />
     </button>
   </div>
 </template>
@@ -31,14 +35,8 @@ import { APP_ICONS } from '@/constants'
 import VIcon from '@/views/components/VIcon/VIcon.vue'
 
 const props = defineProps({
-  isSidebarCollapsed: {
-    type: Boolean,
-    default: false,
-  },
-  isDesktop: {
-    type: Boolean,
-    default: true,
-  },
+  isSidebarCollapsed: { type: Boolean, default: false },
+  isDesktop: { type: Boolean, default: true },
 })
 
 defineEmits(['toggle', 'go-home'])
@@ -58,25 +56,27 @@ const toggleIcon = computed(() => {
 
 <style scoped>
 .sidebar__logo {
-  height: var(--header-h, 4.5714rem);
+  min-height: var(--header-h, 4rem);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 1rem;
-  border-bottom: 0.0714rem solid var(--color-slate-100);
+  padding: 0 0.875rem;
+  border-bottom: 1px solid var(--color-border-subtle);
   flex-shrink: 0;
-  gap: 0.5714rem;
+  gap: 0.5rem;
 }
 
 .sidebar__logo--collapsed {
+  flex-direction: column;
   justify-content: center;
-  padding: 0 0.5714rem;
+  padding: 0.625rem 0.5rem;
+  gap: 0.5rem;
 }
 
 .sidebar__brand {
   display: flex;
   align-items: center;
-  gap: 0.7143rem;
+  gap: 0.625rem;
   background: transparent;
   border: none;
   padding: 0;
@@ -84,40 +84,40 @@ const toggleIcon = computed(() => {
   min-width: 0;
 }
 
-.sidebar__logo--collapsed .sidebar__brand {
-  display: none;
-}
-
 .sidebar__logo-img {
-  height: 2.5714rem;
-  width: auto;
-  max-width: 2.8571rem;
+  height: 2.125rem;
+  width: 2.125rem;
   object-fit: contain;
+  border-radius: var(--radius-sm);
   flex-shrink: 0;
 }
 
 .sidebar__logo-text {
-  font-size: 1.1429rem;
+  font-family: var(--font-display);
+  font-size: 1rem;
   font-weight: 700;
-  color: var(--color-slate-800);
+  color: var(--color-heading);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .sidebar__toggle {
-  width: 2.4286rem;
-  height: 2.4286rem;
-  border-radius: 0.7143rem;
-  border: 0.0714rem solid var(--color-slate-200);
-  background: var(--color-white);
-  color: var(--color-slate-600);
-  display: flex;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .sidebar__toggle:hover {

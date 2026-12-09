@@ -194,28 +194,28 @@ const formattedToday = computed(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4286rem;
-  padding: 0.5714rem 1rem;
-  border-radius: var(--radius-md, 0.8571rem);
-  font-size: 0.9286rem;
+  gap: 0.45rem;
+  padding: 0 1.125rem;
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
   font-weight: 600;
   text-decoration: none;
   transition:
-    transform 0.18s ease,
-    background-color 0.18s ease,
-    box-shadow 0.18s ease;
+    transform 0.15s ease,
+    background-color 0.16s ease,
+    border-color 0.16s ease;
   white-space: nowrap;
 }
 
 .hero-action:hover {
-  transform: translateY(-0.0714rem);
+  transform: translateY(-1px);
 }
 
 .hero-action--soft {
   background: var(--color-surface-alpha-16);
   color: var(--color-white);
-  border: 0.1429rem solid var(--color-surface-alpha-24);
-  height: 3.4286rem;
+  border: 1px solid var(--color-surface-alpha-24);
+  height: 2.5rem;
 }
 
 .hero-action--soft:hover {

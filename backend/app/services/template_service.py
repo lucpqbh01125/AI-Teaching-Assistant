@@ -1,4 +1,4 @@
-"""Template management and variable rendering service."""
+"""Template management and variable rendering service with automatic variable extraction."""
 
 import re
 from typing import Any, Dict, List, Optional
@@ -35,7 +35,11 @@ class TemplateService(TemplateServiceInterface):
         self._template_repo = template_repo
 
     def create_template(self, template: TemplateCreate, user_id: int) -> Template:
-        return self._template_repo.create_template(template, user_id)
+        extracted = self._extract_variables(template.content)
+        enriched = template.model_copy(
+            update={"variables": extracted or template.variables}
+        )
+        return self._template_repo.create_template(enriched, user_id)
 
     def get_templates(
         self,
@@ -60,7 +64,12 @@ class TemplateService(TemplateServiceInterface):
     def update_template(
         self, template_id: int, template_update: TemplateUpdate, user_id: int
     ) -> Template:
-        result = self._template_repo.update_owned(template_id, template_update, user_id)
+        payload = template_update
+        if template_update.content is not None and template_update.variables is None:
+            payload = template_update.model_copy(
+                update={"variables": self._extract_variables(template_update.content)}
+            )
+        result = self._template_repo.update_owned(template_id, payload, user_id)
         if result is None:
             raise NotFoundError("Template not found or not authorized")
         return result

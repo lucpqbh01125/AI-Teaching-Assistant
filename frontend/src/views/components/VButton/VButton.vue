@@ -11,7 +11,6 @@
       `ui-button--${variant}`,
       `ui-button--${size}`,
       {
-        'ui-button--raised': isRaised,
         'ui-button--block': block,
         'ui-button--rounded': rounded,
         'ui-button--icon-only': iconOnly,
@@ -57,10 +56,10 @@ import { APP_ICONS } from '@/constants'
 import VIcon from '@/views/components/VIcon/VIcon.vue'
 
 const ICON_SIZE_MAP = Object.freeze({
-  xs: '1.1429rem',
-  sm: '1.2857rem',
-  md: '1.4286rem',
-  lg: '1.5714rem',
+  xs: '0.875rem',
+  sm: '1rem',
+  md: '1.125rem',
+  lg: '1.25rem',
 })
 
 const props = defineProps({
@@ -123,7 +122,7 @@ const props = defineProps({
   },
   shadow: {
     type: Boolean,
-    default: true,
+    default: false,
   },
   uppercase: {
     type: Boolean,
@@ -155,7 +154,6 @@ const emit = defineEmits(['click'])
 
 const componentTag = computed(() => (props.to ? 'router-link' : 'button'))
 const isDisabled = computed(() => props.disabled || props.loading)
-const isRaised = computed(() => props.shadow && props.variant !== 'ghost')
 const resolvedIconSize = computed(() => props.iconSize || ICON_SIZE_MAP[props.size] || ICON_SIZE_MAP.md)
 const resolvedRightIcon = computed(() => {
   if (props.iconRight) return props.iconRight
@@ -174,23 +172,18 @@ const handleClick = (event) => {
 
 <style scoped>
 /* ==========================================================================
-   VButton — Exact Foxgo `_button.scss` Design Language
-   - 12px border-radius (0.8571rem)
-   - Bold 700 label typography
-   - Signature 4px (0.2857rem) beveled border + 4px (0.2857rem) 3D bottom lip
-   - Exact Foxgo heights: xs 32px / sm 40px / md 48px / lg 56px
+   VButton — Warm Academic Flat SaaS Design System (16px Rem Scale)
+   Crisp 1px borders, balanced heights (28/34/40/46px), zero 3D protrusion.
    ========================================================================== */
 .ui-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  border-style: solid;
-  border-width: 0.1429rem;
-  border-color: transparent;
-  border-radius: 0.8571rem;
-  font-weight: 700;
-  font-family: inherit;
+  gap: 0.45rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  font-family: var(--font-sans);
   line-height: 1.25;
   text-decoration: none;
   cursor: pointer;
@@ -198,74 +191,66 @@ const handleClick = (event) => {
   user-select: none;
   position: relative;
   transition:
-    background-color 0.12s ease,
-    border-color 0.12s ease,
-    color 0.12s ease,
-    box-shadow 0.12s ease,
-    transform 0.08s ease;
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.1s ease;
 }
 
 .ui-button:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 0.2143rem var(--color-primary-alpha-15);
+  box-shadow: 0 0 0 3px var(--color-primary-alpha-28);
 }
 
-.ui-button--uppercase {
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+.ui-button:active:not(:disabled):not(.ui-button--disabled) {
+  transform: translateY(1px);
 }
 
-/* Exact Foxgo Sizes (1rem = 14px -> xs: 32px, sm: 40px, md: 48px, lg: 56px) */
+/* Balanced SaaS Heights */
 .ui-button--xs {
-  height: 2.2857rem;
-  padding: 0 1rem;
-  font-size: 0.8571rem;
-  line-height: 1.1429rem;
+  height: 1.75rem;
+  padding: 0 0.625rem;
+  font-size: 0.75rem;
+  border-radius: var(--radius-sm);
 }
 
 .ui-button--sm {
-  height: 2.8571rem;
-  padding: 0 1.1429rem;
-  font-size: 1rem;
-  line-height: 1.4286rem;
+  height: 2.125rem;
+  padding: 0 0.875rem;
+  font-size: 0.8125rem;
 }
 
 .ui-button--md {
-  height: 3.4286rem;
-  padding: 0 1.2857rem;
-  font-size: 1.1429rem;
-  line-height: 1.7143rem;
+  height: 2.5rem;
+  padding: 0 1.125rem;
+  font-size: 0.875rem;
 }
 
 .ui-button--lg {
-  height: 4rem;
-  padding: 0 1.4286rem;
-  font-size: 1.2857rem;
-  line-height: 1.7143rem;
+  height: 2.875rem;
+  padding: 0 1.375rem;
+  font-size: 0.9375rem;
 }
 
-/* Icon-only targets matching Foxgo proportions */
+/* Icon-only square buttons */
 .ui-button--icon-only.ui-button--xs {
-  width: 2.2857rem;
-  min-width: 2.2857rem;
+  width: 1.75rem;
   padding: 0;
 }
 
 .ui-button--icon-only.ui-button--sm {
-  width: 2.8571rem;
-  min-width: 2.8571rem;
+  width: 2.125rem;
   padding: 0;
 }
 
 .ui-button--icon-only.ui-button--md {
-  width: 3.4286rem;
-  min-width: 3.4286rem;
+  width: 2.5rem;
   padding: 0;
 }
 
 .ui-button--icon-only.ui-button--lg {
-  width: 4rem;
-  min-width: 4rem;
+  width: 2.875rem;
   padding: 0;
 }
 
@@ -274,303 +259,137 @@ const handleClick = (event) => {
 }
 
 .ui-button--rounded {
-  border-radius: var(--radius-pill, 71.3571rem);
+  border-radius: var(--radius-pill);
 }
 
-/* --------------------------------------------------------------------------
-   1. PRIMARY (Foxgo Primary: 4px lighter rim + 4px deep bottom ledge)
-   -------------------------------------------------------------------------- */
+.ui-button--uppercase {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Primary — Deep Teal */
 .ui-button--primary {
   background: var(--color-primary-600);
-  border-width: 0;
-  color: var(--color-slate-50);
-}
-
-.ui-button--primary.ui-button--raised {
-  border-width: 0.2857rem;
-  border-color: var(--color-primary-500);
-  box-shadow: 0 0.2857rem 0 0 var(--color-primary-800);
-}
-
-.ui-button--primary.ui-button--raised:hover:not(.ui-button--disabled) {
-  background: var(--color-primary-500);
-  border-color: var(--color-primary-400);
-  box-shadow: 0 0.2857rem 0 0 var(--color-primary-700);
-}
-
-.ui-button--primary.ui-button--raised:active:not(.ui-button--disabled) {
-  background: var(--color-primary-500);
   border-color: var(--color-primary-600);
-  box-shadow: 0 0.1429rem 0 0 var(--color-primary-800);
-  transform: translateY(0.1429rem);
+  color: var(--color-white);
+  box-shadow: var(--shadow-xs);
 }
 
-/* --------------------------------------------------------------------------
-   2. SECONDARY & OUTLINE (Foxgo Secondary: white bg + 4px primary-200 border
-      + primary text + 4px primary-500 bottom ledge)
-   -------------------------------------------------------------------------- */
+.ui-button--primary:hover:not(:disabled):not(.ui-button--disabled) {
+  background: var(--color-primary-700);
+  border-color: var(--color-primary-700);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Secondary — Crisp Surface */
 .ui-button--secondary,
-.ui-button--outline {
-  background: var(--color-white);
-  color: var(--color-primary-600);
-  border-width: 0.2857rem;
-  border-color: var(--color-primary-200);
-}
-
-.ui-button--secondary.ui-button--raised,
-.ui-button--outline.ui-button--raised {
-  box-shadow: 0 0.2857rem 0 0 var(--color-primary-500);
-}
-
-.ui-button--secondary.ui-button--raised:hover:not(.ui-button--disabled),
-.ui-button--outline.ui-button--raised:hover:not(.ui-button--disabled) {
-  background: var(--color-primary-50);
-  color: var(--color-primary-700);
-  border-color: var(--color-primary-300);
-  box-shadow: 0 0.2857rem 0 0 var(--color-primary-400);
-}
-
-.ui-button--secondary.ui-button--raised:active:not(.ui-button--disabled),
-.ui-button--outline.ui-button--raised:active:not(.ui-button--disabled) {
-  background: var(--color-primary-100);
-  color: var(--color-primary-700);
-  border-color: var(--color-primary-400);
-  box-shadow: 0 0.1429rem 0 0 var(--color-primary-600);
-  transform: translateY(0.1429rem);
-}
-
-/* --------------------------------------------------------------------------
-   3. TERTIARY (Foxgo Tertiary: white bg + 4px slate-100 border + primary text
-      + 4px slate-200 bottom ledge)
-   -------------------------------------------------------------------------- */
-.ui-button--tertiary {
-  background: var(--color-white);
-  color: var(--color-primary-600);
-  border-width: 0.1429rem;
-  border-color: var(--color-slate-200);
-}
-
-.ui-button--tertiary.ui-button--raised {
-  border-width: 0.2857rem;
-  border-color: var(--color-slate-100);
-  box-shadow: 0 0.2857rem 0 0 var(--color-slate-200);
-}
-
-.ui-button--tertiary.ui-button--raised:hover:not(.ui-button--disabled) {
-  background: var(--color-slate-100);
-  border-color: var(--color-slate-200);
-  box-shadow: 0 0.2857rem 0 0 var(--color-slate-300);
-}
-
-.ui-button--tertiary.ui-button--raised:active:not(.ui-button--disabled) {
-  background: var(--color-primary-50);
-  border-color: var(--color-slate-300);
-  box-shadow: 0 0.1429rem 0 0 var(--color-slate-400);
-  transform: translateY(0.1429rem);
-}
-
-/* --------------------------------------------------------------------------
-   4. SELECT (Foxgo Select: slate-50 bg + 2px slate-200 border + 2px shadow)
-   -------------------------------------------------------------------------- */
+.ui-button--outline,
 .ui-button--select {
-  background: var(--color-slate-50);
-  color: var(--color-slate-800);
-  border-width: 0.1429rem;
-  border-color: var(--color-slate-200);
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-text);
+  box-shadow: var(--shadow-xs);
 }
 
-.ui-button--select.ui-button--raised {
-  box-shadow: 0 0.1429rem 0 0 var(--color-slate-200);
+.ui-button--secondary:hover:not(:disabled):not(.ui-button--disabled),
+.ui-button--outline:hover:not(:disabled):not(.ui-button--disabled),
+.ui-button--select:hover:not(:disabled):not(.ui-button--disabled) {
+  background: var(--color-surface-subtle);
+  border-color: var(--color-border-strong);
+  color: var(--color-heading);
 }
 
-.ui-button--select.ui-button--raised:hover:not(.ui-button--disabled) {
-  background: var(--color-slate-100);
-  box-shadow: 0 0.1429rem 0 0 var(--color-slate-200);
-}
-
-.ui-button--select.ui-button--raised:active:not(.ui-button--disabled) {
-  background: var(--color-primary-50);
-  color: var(--color-primary-600);
-  border-color: var(--color-primary-300);
-  box-shadow: none;
-  transform: translateY(0.1429rem);
-}
-
-/* --------------------------------------------------------------------------
-   5. TONAL (Soft primary status button matching Foxgo status style)
-   -------------------------------------------------------------------------- */
+/* Tertiary / Tonal */
+.ui-button--tertiary,
 .ui-button--tonal {
   background: var(--color-primary-50);
-  color: var(--color-primary-700);
-  border-width: 0.1429rem;
   border-color: var(--color-primary-200);
+  color: var(--color-primary-700);
 }
 
-.ui-button--tonal.ui-button--raised {
-  box-shadow: 0 0.1429rem 0 0 var(--color-primary-200);
-}
-
-.ui-button--tonal.ui-button--raised:hover:not(.ui-button--disabled) {
+.ui-button--tertiary:hover:not(:disabled):not(.ui-button--disabled),
+.ui-button--tonal:hover:not(:disabled):not(.ui-button--disabled) {
   background: var(--color-primary-100);
   border-color: var(--color-primary-300);
 }
 
-.ui-button--tonal.ui-button--raised:active:not(.ui-button--disabled) {
-  box-shadow: none;
-  transform: translateY(0.1429rem);
+/* Ghost */
+.ui-button--ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--color-text-secondary);
 }
 
-/* --------------------------------------------------------------------------
-   6. SUCCESS (Foxgo Success status button: 2px border + 2px bottom lip)
-   -------------------------------------------------------------------------- */
+.ui-button--ghost:hover:not(:disabled):not(.ui-button--disabled) {
+  background: var(--color-surface-subtle);
+  color: var(--color-heading);
+}
+
+/* White (on Brand Hero Banner) */
+.ui-button--white {
+  background: var(--color-white);
+  border-color: rgba(255, 255, 255, 0.85);
+  color: #0f766e;
+  box-shadow: var(--shadow-sm);
+}
+
+.ui-button--white:hover:not(:disabled):not(.ui-button--disabled) {
+  background: #f0fdfa;
+  border-color: var(--color-white);
+}
+
+/* Success */
 .ui-button--success {
-  background: var(--color-success-50);
-  color: var(--color-success-700);
-  border-width: 0.1429rem;
-  border-color: var(--color-success-200);
-}
-
-.ui-button--success.ui-button--raised {
-  box-shadow: 0 0.1429rem 0 0 var(--color-success-200);
-}
-
-.ui-button--success.ui-button--raised:hover:not(.ui-button--disabled) {
-  background: var(--color-success-200);
+  background: var(--color-success-500);
   border-color: var(--color-success-500);
-}
-
-.ui-button--success.ui-button--raised:active:not(.ui-button--disabled) {
-  box-shadow: none;
-  transform: translateY(0.1429rem);
-}
-
-/* --------------------------------------------------------------------------
-   7. DANGER & DANGER-TONAL
-   - danger: 4px beveled solid red (confirm delete CTAs)
-   - danger-tonal: exact Foxgo soft danger status (2px border + 2px shadow)
-   -------------------------------------------------------------------------- */
-.ui-button--danger {
-  background: var(--color-danger-600);
   color: var(--color-white);
-  border-width: 0;
 }
 
-.ui-button--danger.ui-button--raised {
-  border-width: 0.2857rem;
-  border-color: var(--color-danger-400);
-  box-shadow: 0 0.2857rem 0 0 var(--color-danger-700);
+.ui-button--success:hover:not(:disabled):not(.ui-button--disabled) {
+  background: var(--color-success-700);
+  border-color: var(--color-success-700);
 }
 
-.ui-button--danger.ui-button--raised:hover:not(.ui-button--disabled) {
+/* Danger */
+.ui-button--danger {
   background: var(--color-danger-500);
-  border-color: var(--color-danger-400);
-  box-shadow: 0 0.2857rem 0 0 var(--color-danger-600);
+  border-color: var(--color-danger-500);
+  color: var(--color-white);
 }
 
-.ui-button--danger.ui-button--raised:active:not(.ui-button--disabled) {
+.ui-button--danger:hover:not(:disabled):not(.ui-button--disabled) {
   background: var(--color-danger-600);
   border-color: var(--color-danger-600);
-  box-shadow: 0 0.1429rem 0 0 var(--color-danger-700);
-  transform: translateY(0.1429rem);
 }
 
 .ui-button--danger:focus-visible {
-  box-shadow: 0 0 0 0.2143rem var(--color-danger-alpha-15);
+  box-shadow: 0 0 0 3px var(--color-danger-alpha-25);
 }
 
+/* Danger Tonal */
 .ui-button--danger-tonal {
   background: var(--color-danger-50);
-  color: var(--color-danger-700);
-  border-width: 0.1429rem;
   border-color: var(--color-danger-200);
+  color: var(--color-danger-600);
 }
 
-.ui-button--danger-tonal.ui-button--raised {
-  box-shadow: 0 0.1429rem 0 0 var(--color-danger-200);
+.ui-button--danger-tonal:hover:not(:disabled):not(.ui-button--disabled) {
+  background: var(--color-danger-500);
+  border-color: var(--color-danger-500);
+  color: var(--color-white);
 }
 
-.ui-button--danger-tonal.ui-button--raised:hover:not(.ui-button--disabled) {
-  background: var(--color-danger-200);
-  border-color: var(--color-danger-400);
-}
-
-.ui-button--danger-tonal.ui-button--raised:active:not(.ui-button--disabled) {
-  box-shadow: none;
-  transform: translateY(0.1429rem);
-}
-
-/* --------------------------------------------------------------------------
-   8. WHITE (Foxgo raised white button for brand hero banners)
-   -------------------------------------------------------------------------- */
-.ui-button--white {
-  background: var(--color-white);
-  color: var(--color-primary-600);
-  border-width: 0.2857rem;
-  border-color: var(--color-primary-100);
-}
-
-.ui-button--white.ui-button--raised {
-  box-shadow: 0 0.2857rem 0 0 var(--color-primary-300);
-}
-
-.ui-button--white.ui-button--raised:hover:not(.ui-button--disabled) {
-  background: var(--color-primary-50);
-  border-color: var(--color-primary-200);
-  color: var(--color-primary-700);
-  box-shadow: 0 0.2857rem 0 0 var(--color-primary-300);
-}
-
-.ui-button--white.ui-button--raised:active:not(.ui-button--disabled) {
-  box-shadow: 0 0.1429rem 0 0 var(--color-primary-300);
-  transform: translateY(0.1429rem);
-}
-
-/* --------------------------------------------------------------------------
-   9. GHOST (Flat utility button for close icons / snackbars)
-   -------------------------------------------------------------------------- */
-.ui-button--ghost {
-  background: transparent;
-  border-width: 0;
-  color: var(--color-slate-600);
-  box-shadow: none;
-}
-
-.ui-button--ghost:hover:not(.ui-button--disabled) {
-  background: var(--color-slate-100);
-  color: var(--color-slate-900);
-}
-
-.ui-button--ghost:active:not(.ui-button--disabled) {
-  transform: translateY(0.0357rem);
-}
-
-/* --------------------------------------------------------------------------
-   DISABLED (Exact Foxgo crisp disabled state: slate-200 bg + 4px slate-100
-   border + 4px slate-300 shadow, opacity: 1)
-   -------------------------------------------------------------------------- */
-.ui-button--disabled:not(.ui-button--ghost) {
-  background: var(--color-slate-200);
-  border-color: var(--color-slate-100);
-  color: var(--color-slate-400);
-  box-shadow: 0 0.2857rem 0 0 var(--color-slate-300);
-  opacity: 1;
+/* Disabled */
+.ui-button--disabled,
+.ui-button:disabled {
+  opacity: 0.55;
   cursor: not-allowed;
-  pointer-events: none;
-}
-
-.ui-button--disabled.ui-button--ghost {
-  opacity: 0.45;
-  cursor: not-allowed;
-  pointer-events: none;
-}
-
-.ui-button__icon {
-  flex-shrink: 0;
+  box-shadow: none;
+  transform: none;
 }
 
 .ui-button__label {
   display: inline-flex;
   align-items: center;
-  gap: 0.2857rem;
 }
 </style>

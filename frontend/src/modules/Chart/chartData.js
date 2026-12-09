@@ -242,13 +242,16 @@ export function calculateDocumentStats(
   }
 
   const counts = getDocumentCounts(filteredDocs)
-  const uploadPercentage = Math.round((counts.uploaded / filteredDocs.length) * 100)
-  const readyPercentage = Math.round((counts.ready / filteredDocs.length) * 100)
-  const deletePercentage = Math.round((counts.deleted / filteredDocs.length) * 100)
-  const averagePercentage = Math.round((uploadPercentage + readyPercentage + deletePercentage) / 3)
+  const totalCount = filteredDocs.length
+  const activeCount = counts.uploaded + counts.ready
+  const uploadPercentage = Math.round((counts.uploaded / totalCount) * 100)
+  const readyPercentage =
+    activeCount > 0 ? Math.round((counts.ready / activeCount) * 100) : 0
+  const deletePercentage = Math.round((counts.deleted / totalCount) * 100)
+  const averagePercentage = readyPercentage
 
   return {
-    total: filteredDocs.length,
+    total: totalCount,
     uploadPercentage,
     readyPercentage,
     deletePercentage,

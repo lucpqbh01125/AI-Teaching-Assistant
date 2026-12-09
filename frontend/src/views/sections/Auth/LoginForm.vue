@@ -2,7 +2,7 @@
   <form class="form-section" @submit.prevent="handleLogin">
     <h2>{{ t('auth.loginTitle') }}</h2>
 
-    <div v-if="error" class="login-error-banner">
+    <div v-if="error" class="login-error-banner" role="alert">
       {{ error }}
     </div>
 
@@ -16,8 +16,7 @@
         :placeholder="emailPlaceholder"
         :error="displayedEmailError"
         autocomplete="email"
-        @update:model-value="handleEmailInput"
-        @enter="handleLogin"
+        @update:model-value="error = ''"
       />
 
       <VInput
@@ -30,7 +29,7 @@
         :hide-password-label="t('auth.hidePassword')"
         :error="displayedPasswordError"
         autocomplete="current-password"
-        @enter="handleLogin"
+        @update:model-value="error = ''"
       />
     </div>
 
@@ -50,7 +49,6 @@ import { reactive, ref, computed, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { APP_ICONS, ROUTES } from '@/constants'
-import { useEmailAvailability } from '@/composables'
 import { useAuthStore } from '@/stores'
 import { extractApiErrorMessage } from '@/utils/error'
 import VButton from '@/views/components/VButton/VButton.vue'
@@ -66,7 +64,6 @@ const props = defineProps({
 const { t } = useI18n()
 const authStore = useAuthStore()
 const router = useRouter()
-const { emailError, checkEmail } = useEmailAvailability({ expectExists: true })
 
 const emailInputRef = ref(null)
 const form = reactive({
@@ -88,11 +85,9 @@ const passwordPlaceholder = computed(() =>
     : t('auth.passwordPlaceholder')
 )
 
-const displayedEmailError = computed(() => {
-  if (emailError.value && form.email.length > 0) return emailError.value
-  if (!form.email.trim() && triedSubmit.value) return t('auth.enterEmailPlaceholder')
-  return ''
-})
+const displayedEmailError = computed(() =>
+  !form.email.trim() && triedSubmit.value ? t('auth.enterEmailPlaceholder') : ''
+)
 
 const displayedPasswordError = computed(() =>
   !form.password && triedSubmit.value ? t('auth.enterPasswordPlaceholder') : ''
@@ -110,11 +105,6 @@ watch(
   { immediate: true }
 )
 
-const handleEmailInput = () => {
-  error.value = ''
-  checkEmail(form.email)
-}
-
 const handleLogin = async () => {
   if (loading.value) return
   triedSubmit.value = true
@@ -122,10 +112,6 @@ const handleLogin = async () => {
 
   if (!form.email.trim() || !form.password) {
     error.value = t('auth.validation.enterBothCredentials')
-    return
-  }
-  if (emailError.value) {
-    error.value = emailError.value
     return
   }
 
@@ -146,35 +132,35 @@ const handleLogin = async () => {
 
 <style scoped>
 .form-section {
-  background: var(--color-white);
+  background: var(--color-surface);
   width: 100%;
   flex: 1;
 }
 
 .form-section h2 {
   text-align: center;
-  margin: 0 0 1.7143rem;
-  font-size: 1.7143rem;
+  margin: 0 0 1.5rem;
+  font-size: 1.5rem;
   font-weight: 700;
-  color: var(--color-slate-900);
+  color: var(--color-heading);
 }
 
 .login-error-banner {
   margin-bottom: 1rem;
   text-align: center;
-  font-size: 0.8571rem;
+  font-size: 0.8125rem;
   color: var(--color-danger-600);
-  padding: 0.6429rem 0.8571rem;
+  padding: 0.625rem 0.875rem;
   background-color: var(--color-danger-50);
-  border: 0.0714rem solid var(--color-danger-200);
-  border-left: 0.2143rem solid var(--color-danger-600);
-  border-radius: var(--radius-sm, 0.5714rem);
+  border: 1px solid var(--color-danger-200);
+  border-left: 3px solid var(--color-danger-600);
+  border-radius: var(--radius-sm);
 }
 
 .form-fields {
   display: flex;
   flex-direction: column;
-  gap: 1.1429rem;
-  margin-bottom: 1.4286rem;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
 }
 </style>

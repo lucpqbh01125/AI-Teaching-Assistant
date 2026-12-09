@@ -2,6 +2,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CalendarApi, DocumentApi, TrashApi } from '@/api'
 import { useAbortController } from '@/composables'
+import { PAGINATION } from '@/constants'
 import { isCanceledError } from '@/utils/error'
 import { buildListParams, normalizeListResponse } from '@/utils/list'
 import { logger } from '@/utils/logger'
@@ -24,6 +25,7 @@ export function useChartPage() {
   const loading = ref(true)
   const eventsData = ref([])
   const documentsData = ref([])
+  const activeDocumentsCount = ref(0)
   const responseChartData = ref(null)
 
   const documentsTimeType = ref('week')
@@ -50,10 +52,12 @@ export function useChartPage() {
 
   const responseRatePercent = computed(() => {
     const values = responseChartData.value?.datasets?.[0]?.data
-    if (!Array.isArray(values) || values.length === 0) return 0
-    const total = values.reduce((sum, v) => sum + (Number(v) || 0), 0)
+    if (!Array.isArray(values) || values.length < 2) return 0
+    const responded = Number(values[0]) || 0
+    const pending = Number(values[1]) || 0
+    const total = responded + pending
     if (total <= 0) return 0
-    return Math.round(((Number(values[0]) || 0) / total) * 100)
+    return Math.round((responded / total) * 100)
   })
 
   const availablePeriods = computed(() => {
@@ -188,7 +192,7 @@ export function useChartPage() {
 
     try {
       const [eventsRes, activeDocsRes, trashDocsRes, responseRes] = await Promise.allSettled([
-        CalendarApi.getList({}, { signal, silentError: true }),
+        CalendarApi.getList({ limit: PAGINATION.EVENT_LIMIT }, { signal, silentError: true }),
         DocumentApi.getList(buildListParams({ folder_id: 'all' }), { signal, silentError: true }),
         TrashApi.getDocuments(buildListParams(), { signal, silentError: true }),
         generateResponseChartData({ signal }),
@@ -206,6 +210,7 @@ export function useChartPage() {
       const trashDocs =
         trashDocsRes.status === 'fulfilled' ? normalizeListResponse(trashDocsRes.value).items : []
 
+      activeDocumentsCount.value = activeDocs.length
       documentsData.value = [...activeDocs, ...trashDocs]
       responseChartData.value = responseRes.status === 'fulfilled' ? responseRes.value : null
     } catch (error) {
@@ -237,6 +242,7 @@ export function useChartPage() {
     loading,
     eventsData,
     documentsData,
+    activeDocumentsCount,
     documentsTimeType,
     selectedPeriod,
     eventsTimeType,

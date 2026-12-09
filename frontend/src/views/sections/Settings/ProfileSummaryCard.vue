@@ -39,7 +39,7 @@
           <div class="profile-meta-pills">
             <span v-if="department || institution" class="meta-pill">
               <VIcon :icon="APP_ICONS.SCHOOL" size="0.9286rem" />
-              <span>{{ [department, institution].filter(Boolean).join(' • ') }}</span>
+              <span>{{ [department, institution].filter(Boolean).join(' â€¢ ') }}</span>
             </span>
             <span v-if="phone" class="meta-pill">
               <VIcon :icon="APP_ICONS.PHONE" size="0.9286rem" />
@@ -130,7 +130,7 @@ const initials = computed(() => {
 
 <style scoped>
 .profile-summary-card {
-  background: var(--color-white);
+  background: var(--color-surface);
   border-radius: var(--radius-xl, 1.2857rem);
   margin-bottom: var(--section-gap, 1.5rem);
   box-shadow: var(--shadow-sm);
@@ -201,7 +201,7 @@ const initials = computed(() => {
   width: 1.5714rem;
   height: 1.5714rem;
   border-radius: 50%;
-  background: var(--color-white);
+  background: var(--color-surface);
   color: var(--color-success);
   display: inline-flex;
   align-items: center;

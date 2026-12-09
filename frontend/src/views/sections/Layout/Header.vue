@@ -8,7 +8,7 @@
         :aria-label="t('nav.openMenu')"
         @click="layoutStore.toggleMobileMenu()"
       >
-        <VIcon :icon="APP_ICONS.MENU" size="1.5714rem" />
+        <VIcon :icon="APP_ICONS.MENU" size="1.25rem" />
       </button>
 
       <div class="app-header__heading">
@@ -23,6 +23,16 @@
     </div>
 
     <div class="app-header__right">
+      <button
+        type="button"
+        class="app-header__theme-btn"
+        :title="themeStore.isDark ? t('common.lightMode', 'Light mode') : t('common.darkMode', 'Dark mode')"
+        :aria-label="themeStore.isDark ? t('common.lightMode', 'Light mode') : t('common.darkMode', 'Dark mode')"
+        @click="themeStore.toggleTheme()"
+      >
+        <VIcon :icon="themeStore.isDark ? APP_ICONS.SUN : APP_ICONS.MOON" size="1.1rem" />
+      </button>
+
       <VLanguageSwitcher />
       <NotificationBell />
 
@@ -33,15 +43,15 @@
           :aria-expanded="showUserMenu"
           @click.stop="toggleUserMenu"
         >
-          <v-avatar size="34" color="primary" class="app-header__avatar">
+          <v-avatar size="32" color="primary" class="app-header__avatar">
             <span class="app-header__avatar-text">{{ userInitials }}</span>
           </v-avatar>
           <span v-if="!isMobile" class="app-header__user-name">{{ username }}</span>
           <VIcon
             v-if="!isIphone5"
             :icon="showUserMenu ? APP_ICONS.CHEVRON_UP : APP_ICONS.CHEVRON_DOWN"
-            size="1.2857rem"
-            :color="BASE_COLORS.slate500"
+            size="1rem"
+            class="app-header__chevron"
           />
         </button>
 
@@ -60,12 +70,13 @@
 </template>
 
 <script setup>
+defineOptions({ name: 'AppHeader' })
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { APP_ICONS, BASE_COLORS, ROUTE_NAMES } from '@/constants'
+import { APP_ICONS, ROUTE_NAMES } from '@/constants'
 import { useAuth, useResponsive } from '@/composables'
-import { useAuthStore, useLayoutStore } from '@/stores'
+import { useAuthStore, useLayoutStore, useThemeStore } from '@/stores'
 import VBreadcrumb from '@/views/components/VBreadcrumb/VBreadcrumb.vue'
 import VLanguageSwitcher from '@/views/components/VLanguageSwitcher/VLanguageSwitcher.vue'
 import VIcon from '@/views/components/VIcon/VIcon.vue'
@@ -76,6 +87,7 @@ const { t } = useI18n()
 const route = useRoute()
 const authStore = useAuthStore()
 const layoutStore = useLayoutStore()
+const themeStore = useThemeStore()
 const { username, loadUserProfile } = useAuth()
 const { isDesktop, isMobile, isIphone5 } = useResponsive()
 
@@ -132,49 +144,56 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .app-header {
-  height: var(--header-h, 4.5714rem);
+  height: var(--header-h, 4rem);
   width: 100%;
   background: var(--color-surface-alpha-92);
-  backdrop-filter: blur(0.8571rem);
-  -webkit-backdrop-filter: blur(0.8571rem);
-  border-bottom: 0.0714rem solid var(--color-slate-200);
-  padding: 0 var(--page-px, 1.7143rem);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--color-border);
+  padding: 0 var(--page-px, 1.5rem);
   padding-top: var(--safe-top, 0rem);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.8571rem;
+  gap: 0.75rem;
   flex-shrink: 0;
   position: sticky;
   top: 0;
-  z-index: 150;
+  z-index: var(--z-sticky, 100);
 }
 
 .app-header__left {
   display: flex;
   align-items: center;
-  gap: 0.8571rem;
+  gap: 0.75rem;
   min-width: 0;
   flex: 1;
 }
 
-.app-header__menu-btn {
-  width: var(--target-size, 2.8571rem);
-  height: var(--target-size, 2.8571rem);
-  border-radius: 0.7143rem;
-  border: 0.0714rem solid var(--color-slate-200);
-  background: var(--color-white);
-  color: var(--color-slate-700);
-  display: flex;
+.app-header__menu-btn,
+.app-header__theme-btn {
+  width: 2.375rem;
+  height: 2.375rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background-color 0.15s ease;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
 }
 
-.app-header__menu-btn:hover {
-  background: var(--color-slate-100);
+.app-header__menu-btn:hover,
+.app-header__theme-btn:hover {
+  background: var(--color-surface-subtle);
+  border-color: var(--color-border-strong);
+  color: var(--color-primary-600);
 }
 
 .app-header__heading {
@@ -185,18 +204,18 @@ onBeforeUnmount(() => {
 
 .app-header__title {
   margin: 0;
-  font-size: clamp(1.1429rem, 2.2vw, 1.4286rem);
+  font-size: clamp(1rem, 2vw, 1.25rem);
   line-height: 1.25;
   font-weight: 700;
-  color: var(--color-slate-900);
+  color: var(--color-heading);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .app-header__subtitle {
-  font-size: 0.8571rem;
-  color: var(--color-slate-500);
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -205,7 +224,7 @@ onBeforeUnmount(() => {
 .app-header__right {
   display: flex;
   align-items: center;
-  gap: 0.7143rem;
+  gap: 0.625rem;
   flex-shrink: 0;
 }
 
@@ -216,67 +235,73 @@ onBeforeUnmount(() => {
 .app-header__user-trigger {
   display: flex;
   align-items: center;
-  gap: 0.5714rem;
-  padding: 0.2857rem 0.5714rem 0.2857rem 0.2857rem;
-  border-radius: 71.3571rem;
-  border: 0.0714rem solid var(--color-slate-200);
-  background: var(--color-white);
+  gap: 0.5rem;
+  padding: 0.25rem 0.625rem 0.25rem 0.25rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .app-header__user-trigger:hover {
-  background: var(--color-slate-50);
-  border-color: var(--color-slate-300);
+  background: var(--color-surface-subtle);
+  border-color: var(--color-border-strong);
 }
 
 .app-header__avatar-text {
-  font-size: 0.8571rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--color-white);
 }
 
 .app-header__user-name {
-  font-size: 0.9286rem;
+  font-size: 0.875rem;
   font-weight: 600;
-  color: var(--color-slate-800);
-  max-width: 10rem;
+  color: var(--color-heading);
+  max-width: 9.5rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.app-header__chevron {
+  color: var(--color-text-muted);
+}
+
 .app-header__dropdown {
   position: absolute;
-  top: calc(100% + 0.5714rem);
+  top: calc(100% + 0.5rem);
   right: 0;
-  width: 16.4286rem;
-  background: var(--color-white);
-  border: 0.0714rem solid var(--color-slate-200);
-  border-radius: 1rem;
+  width: 15.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
-  z-index: 220;
+  z-index: var(--z-dropdown, 190);
 }
 
 .app-header__dropdown-info {
-  padding: 0.8571rem 1rem;
-  border-bottom: 0.0714rem solid var(--color-slate-100);
-  background: var(--color-slate-50);
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-subtle);
 }
 
 .app-header__dropdown-name {
-  font-size: 1rem;
+  font-size: 0.9375rem;
   font-weight: 600;
-  color: var(--color-slate-900);
+  color: var(--color-heading);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .app-header__dropdown-email {
-  font-size: 0.8571rem;
-  color: var(--color-slate-500);
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -284,13 +309,15 @@ onBeforeUnmount(() => {
 
 .header-dropdown-enter-active,
 .header-dropdown-leave-active {
-  transition: opacity 0.16s ease, transform 0.16s ease;
+  transition:
+    opacity 0.16s ease,
+    transform 0.16s ease;
 }
 
 .header-dropdown-enter-from,
 .header-dropdown-leave-to {
   opacity: 0;
-  transform: translateY(-0.4286rem);
+  transform: translateY(-0.375rem);
 }
 
 @media (max-width: 30rem) {
@@ -298,27 +325,12 @@ onBeforeUnmount(() => {
     gap: 0.5rem;
   }
 
-  .app-header__left {
-    gap: 0.5rem;
-  }
-
   .app-header__right {
-    gap: 0.4286rem;
+    gap: 0.375rem;
   }
 
   .app-header__user-trigger {
-    padding: 0.2143rem;
-    gap: 0.2857rem;
-  }
-}
-
-@media (max-width: 22.4375rem) {
-  .app-header__title {
-    font-size: 1rem;
-  }
-
-  .app-header__right {
-    gap: 0.2857rem;
+    padding: 0.1875rem;
   }
 }
 </style>

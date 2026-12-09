@@ -1,8 +1,8 @@
-"""Document ORM model and status enum."""
+"""Document ORM model and status enum with extracted text support for AI RAG."""
 
 import enum
 
-from sqlalchemy import Column, ForeignKey, Index, Integer, String
+from sqlalchemy import Column, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import relationship
 
 from database.session import Base
@@ -13,6 +13,7 @@ class DocumentStatus(str, enum.Enum):
     UPLOADED = "uploaded"
     PROCESSING = "processing"
     READY = "ready"
+    FAILED = "failed"
     DELETED = "deleted"
 
 
@@ -31,6 +32,8 @@ class Document(TimestampMixin, SoftDeleteMixin, Base):
     owner_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     status = Column(String(20), default=DocumentStatus.UPLOADED.value, nullable=False)
     folder_id = Column(Integer, ForeignKey("folders.id"), nullable=True, index=True)
+    extracted_text = Column(Text, nullable=True)
+    processing_error = Column(String(512), nullable=True)
 
     owner = relationship("User", back_populates="documents")
     folder = relationship("Folder", back_populates="documents")

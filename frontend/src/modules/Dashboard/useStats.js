@@ -129,9 +129,12 @@ export function useStats() {
         readCount: eventReadCount,
         scheduledToday: apiStats?.events_today ?? localTodayCount,
         announcementMessage: buildAnnouncementMessage(tomorrowList),
-        documentGrowth,
-        thisWeekDocs: thisWeekDocs.length,
-        lastWeekDocs: lastWeekDocs.length,
+        documentGrowth:
+          typeof apiStats?.document_growth === 'number'
+            ? Math.round(apiStats.document_growth)
+            : documentGrowth,
+        thisWeekDocs: apiStats?.documents_this_week ?? thisWeekDocs.length,
+        lastWeekDocs: apiStats?.documents_last_week ?? lastWeekDocs.length,
       }
 
       recentActivitiesRaw.value = [...activeDocuments]
@@ -146,7 +149,7 @@ export function useStats() {
             type: ext,
             status:
               doc.status === DOCUMENT_STATUS.READY
-                ? ACTIVITY_STATUS.RESTORE
+                ? ACTIVITY_STATUS.READY
                 : ACTIVITY_STATUS.UPLOAD,
             priority: ACTIVITY_PRIORITY.MEDIUM,
             created_at: doc.created_at,

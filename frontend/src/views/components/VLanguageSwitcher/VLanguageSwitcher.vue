@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <button
     type="button"
     class="v-language-switcher"
@@ -35,7 +35,7 @@ const { currentLocaleInfo, toggleLocale, t } = useLocale()
   padding: 0 0.7143rem;
   border-radius: 71.3571rem;
   border: 0.0714rem solid var(--color-slate-200);
-  background: var(--color-white);
+  background: var(--color-surface);
   color: var(--color-slate-700);
   font-size: 0.8571rem;
   font-weight: 600;

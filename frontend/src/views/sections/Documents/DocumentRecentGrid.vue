@@ -2,9 +2,17 @@
   <div v-if="recentFiles.length" class="recent-section">
     <h4>{{ t('documents.recent') }}</h4>
     <div class="recent-items">
-      <div v-for="r in recentFiles" :key="r.id" class="recent-card">
+      <div
+        v-for="r in recentFiles"
+        :key="r.id"
+        class="recent-card"
+        role="button"
+        tabindex="0"
+        @click="$emit('view-file', r)"
+        @keydown.enter="$emit('view-file', r)"
+      >
         <div class="recent-card-content">
-          <div class="icon-wrapper" @click="$emit('view-file', r)">
+          <div class="icon-wrapper">
             <VIcon :icon="APP_ICONS.FILE" size="1.4286rem" :color="BASE_COLORS.slate600" />
           </div>
           <div class="recent-text">
@@ -58,11 +66,12 @@ const { t } = useI18n()
 }
 
 .recent-card {
-  padding: 0.8571rem 1rem;
-  border-radius: var(--radius-lg, 1rem);
-  border: 0.0714rem solid var(--color-slate-200);
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
   box-shadow: var(--shadow-xs);
-  background-color: var(--color-white);
+  background-color: var(--color-surface);
+  cursor: pointer;
   display: flex;
   flex-direction: column;
   justify-content: center;

@@ -184,6 +184,7 @@ class FolderContentService(FolderContentServiceInterface):
                     size_formatted=format_file_size(doc.file_size),
                     file_type=file_type,
                     extension=extension,
+                    status=doc.status,
                     created_at=doc.created_at,
                     updated_at=doc.updated_at,
                 )

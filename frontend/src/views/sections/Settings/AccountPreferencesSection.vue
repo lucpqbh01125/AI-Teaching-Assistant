@@ -150,7 +150,7 @@ const togglePreference = (eventName, checked) => {
 
 <style scoped>
 .settings-section {
-  background: var(--color-white);
+  background: var(--color-surface);
   border-radius: var(--radius-lg, 1.1429rem);
   padding: var(--card-pad, 1.5714rem);
   margin-bottom: var(--section-gap, 1.5rem);
@@ -213,7 +213,7 @@ const togglePreference = (eventName, checked) => {
 
 .language-card:hover {
   border-color: var(--color-primary-300);
-  background: var(--color-white);
+  background: var(--color-surface);
 }
 
 .language-card.is-selected {
@@ -226,7 +226,7 @@ const togglePreference = (eventName, checked) => {
   width: 2.7143rem;
   height: 2.7143rem;
   border-radius: var(--radius-md, 0.7143rem);
-  background: var(--color-white);
+  background: var(--color-surface);
   border: 0.0714rem solid var(--color-slate-200);
   color: var(--color-slate-700);
   font-size: 0.9286rem;
@@ -290,14 +290,14 @@ const togglePreference = (eventName, checked) => {
 
 .preference-row:hover {
   border-color: var(--color-primary-200);
-  background: var(--color-white);
+  background: var(--color-surface);
 }
 
 .preference-row__icon {
   width: 2.5714rem;
   height: 2.5714rem;
   border-radius: var(--radius-sm, 0.5714rem);
-  background: var(--color-white);
+  background: var(--color-surface);
   border: 0.0714rem solid var(--color-slate-200);
   color: var(--color-primary-600);
   display: flex;
@@ -344,7 +344,7 @@ const togglePreference = (eventName, checked) => {
   width: 1.2857rem;
   height: 1.2857rem;
   border-radius: 50%;
-  background: var(--color-white);
+  background: var(--color-surface);
   box-shadow: var(--shadow-xs);
   transition: transform 0.2s ease;
 }

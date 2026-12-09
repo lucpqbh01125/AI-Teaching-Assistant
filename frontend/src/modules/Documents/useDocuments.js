@@ -1,5 +1,5 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
-import { DocumentApi, FolderApi } from '@/api'
+import { FolderApi } from '@/api'
 import { useAbortController } from '@/composables'
 import {
   APP_DOM_EVENTS,
@@ -104,27 +104,9 @@ export function useDocuments() {
       }
 
       const docsFromFolder = contentsRes.items.filter((item) => item.type === 'document')
-
-      if (!folderId && selectedType.value === 'all') {
-        try {
-          const allDocsRaw = await DocumentApi.getList(
-            buildListParams({ folder_id: 'all' }),
-            { signal, silentError: true }
-          )
-          documents.value = normalizeListResponse(allDocsRaw).items.map((doc) =>
-            mapDocumentItem(doc)
-          )
-        } catch (err) {
-          if (isCanceledError(err)) return
-          documents.value = docsFromFolder.map((doc) =>
-            mapDocumentItem(doc, { fromFolderContents: true })
-          )
-        }
-      } else {
-        documents.value = docsFromFolder.map((doc) =>
-          mapDocumentItem(doc, { fromFolderContents: true })
-        )
-      }
+      documents.value = docsFromFolder.map((doc) =>
+        mapDocumentItem(doc, { fromFolderContents: true })
+      )
     } catch (error) {
       if (!isCanceledError(error)) {
         logger.error('useDocuments', 'Failed to fetch folder contents', error)

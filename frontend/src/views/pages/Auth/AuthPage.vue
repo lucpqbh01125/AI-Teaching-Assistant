@@ -173,12 +173,12 @@ onBeforeUnmount(() => {
 
 .container {
   position: relative;
-  width: min(64.2857rem, 100%);
-  height: 42.1429rem;
-  background: var(--color-white);
-  border: 0.0714rem solid var(--color-slate-200);
-  border-radius: 2.1429rem;
-  box-shadow: 0 1.4286rem 3.5714rem var(--color-ink-alpha-12);
+  width: min(56rem, 100%);
+  height: 36rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
   overflow: hidden;
 }
 
@@ -246,9 +246,9 @@ onBeforeUnmount(() => {
   position: absolute;
   width: 50%;
   height: 100%;
-  padding: 2.5rem;
-  background: var(--color-white);
-  transition: 0.6s ease-in-out 1.2s;
+  padding: 2rem 2.25rem;
+  background: var(--color-surface);
+  transition: 0.35s ease-in-out;
   z-index: 1;
   display: flex;
   align-items: center;
@@ -260,8 +260,8 @@ onBeforeUnmount(() => {
   opacity: 0;
   pointer-events: none;
   transition:
-    right 0.6s cubic-bezier(0.77, 0, 0.18, 1) 0s,
-    opacity 0.3s cubic-bezier(0.77, 0, 0.18, 1) 0.6s;
+    right 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.25s ease;
 }
 
 .form-box.login {
@@ -270,26 +270,20 @@ onBeforeUnmount(() => {
   opacity: 1;
   pointer-events: auto;
   transition:
-    right 0.6s cubic-bezier(0.77, 0, 0.18, 1) 0s,
-    opacity 0.3s cubic-bezier(0.77, 0, 0.18, 1) 0.6s;
+    right 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.25s ease;
 }
 
 .container.active .form-box.login {
   right: 50%;
   opacity: 0;
   pointer-events: none;
-  transition:
-    right 0.6s cubic-bezier(0.77, 0, 0.18, 1) 0s,
-    opacity 0.3s cubic-bezier(0.77, 0, 0.18, 1) 0s;
 }
 
 .container.active .form-box.register {
   opacity: 1;
   pointer-events: auto;
   right: 50%;
-  transition:
-    right 0.6s cubic-bezier(0.77, 0, 0.18, 1) 0s,
-    opacity 0.3s cubic-bezier(0.77, 0, 0.18, 1) 0.6s;
 }
 
 .toggle-box {
@@ -307,9 +301,9 @@ onBeforeUnmount(() => {
   width: 300%;
   height: 100%;
   background: var(--gradient-brand);
-  border-radius: 10.7143rem;
+  border-radius: 6rem;
   z-index: 2;
-  transition: 1.8s ease-in-out;
+  transition: left 0.45s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .container.active .toggle-box::before {
@@ -326,29 +320,25 @@ onBeforeUnmount(() => {
   justify-content: center;
   align-items: center;
   z-index: 2;
-  transition: 0.6s ease-in-out;
+  transition: left 0.35s ease, right 0.35s ease;
   text-align: center;
-  padding: 1.7143rem 2rem;
+  padding: 1.75rem 2rem;
 }
 
 .toggle-panel.toggle-left {
   left: 0;
-  transition-delay: 1.2s;
 }
 
 .container.active .toggle-panel.toggle-left {
   left: -50%;
-  transition-delay: 0.6s;
 }
 
 .toggle-panel.toggle-right {
   right: -50%;
-  transition-delay: 0.6s;
 }
 
 .container.active .toggle-panel.toggle-right {
   right: 0;
-  transition-delay: 1.2s;
 }
 
 .btn {

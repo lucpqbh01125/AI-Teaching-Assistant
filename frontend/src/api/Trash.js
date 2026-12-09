@@ -45,4 +45,12 @@ export default {
       ...options,
     })
   },
+
+  emptyTrash(options = {}) {
+    return http({
+      url: API_ENDPOINTS.TRASH.EMPTY,
+      method: 'DELETE',
+      ...options,
+    })
+  },
 }

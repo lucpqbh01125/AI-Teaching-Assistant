@@ -1,90 +1,52 @@
-# BTEC AI Teaching Assistant – Frontend
+# AI Teaching Assistant — Frontend (Vue 3 + Vite)
 
-Frontend sử dụng **Vue 3**, cấu trúc module hóa hiện đại, dễ mở rộng và bảo trì.  
-Dưới đây là hướng dẫn triển khai code dựa trên base template hiện tại, tham khảo phong cách tổ chức như backend.
+## Công nghệ & Thiết kế
 
----
+- **Core:** Vue 3 (`<script setup>`), Vite 6, Pinia, Vue Router 4, Vue I18n (VI/EN).
+- **UI & Theme:** Design System **Warm Academic** (nền ấm `#F8F7F4`, Deep Teal `#0F766E`, Warm Amber `#D97706`, hỗ trợ đầy đủ **Dark Mode**), chuẩn kích thước `1rem = 16px`, Vuetify 3 với tree-shaking (`vite-plugin-vuetify`) nằm trong `<v-app>`, và bộ icon SVG nội bộ `lucide-vue-next`.
+- **Trực quan hóa:** Chart.js 4 (`vue-chartjs`) + Schedule-X 2 (cấu hình native `calendars` & reactive locale).
+- **Kiểm thử:** Vitest + `@vue/test-utils`.
 
-## Cấu trúc thư mục chính
+## Cấu trúc thư mục
 
-```
+```text
 frontend/
-├── public/                  # Static files (favicon, robots.txt, manifest, ...)
 ├── src/
-│   ├── api/                 # Gọi API backend, khai báo các endpoint, axios instance
-│   ├── assets/              # Ảnh, font, css dùng chung
-│   ├── components/          # Vue components dùng lại nhiều nơi (Button, Modal, ...)
-│   ├── router/              # Định nghĩa router (index.js, guards, ...)
-│   ├── stores/              # Pinia stores, quản lý state toàn cục
-│   ├── utils/               # Hàm tiện ích, helper dùng lại nhiều nơi
-│   ├── views/               # Các page chính (Home.vue, Login.vue, Dashboard.vue, ...)
-│   ├── App.vue              # Root Vue component
-│   └── main.js              # Entry point – khởi tạo app, mount router, store, ...
-├── .env.dev                 # Biến môi trường cho dev
-├── .env.example             # Mẫu file env
-├── .env.prod                # Biến môi trường cho production
-├── Dockerfile               # Đóng gói FE thành image
-├── docker-compose.yml       # Docker Compose phục vụ build/chạy FE (thường dùng kèm backend)
-├── nginx.conf               # NGINX cấu hình khi deploy production
-├── package.json             # Khai báo dependency & script npm
-├── package-lock.json
-├── vite.config.js           # Cấu hình Vite
-├── run-dev.sh               # Script tiện chạy môi trường dev
-├── run-prod.sh              # Script chạy production
-├── index.html               # HTML template gốc
-├── .editorconfig, .gitignore, .gitattributes, .prettierrc.json, eslint.config.js, jsconfig.json
-└── README.md
+│   ├── api/               # Axios API modules khớp docs/API_SPEC.md
+│   ├── assets/base/       # Design tokens (colors.css, colors.js, base.css, responsive.css)
+│   ├── composables/       # Shared hooks (theme, notifications, UI)
+│   ├── constants/         # API endpoints, enums, event types
+│   ├── http/              # Axios client, auth interceptor, token refresh
+│   ├── locales/           # Đa ngôn ngữ (vi.js, en.js)
+│   ├── modules/           # Business composables theo từng màn hình
+│   ├── plugins/           # Vuetify, i18n, staleChunkReload
+│   ├── router/            # Routes & Auth guards
+│   ├── services/          # Storage, Toast, Confirm dialog
+│   ├── stores/            # Pinia stores (auth, chatbot, notification, layout, theme)
+│   ├── utils/             # Helpers (date, file, error, jwt, payload)
+│   └── views/
+│       ├── components/    # Shared UI primitives (VButton, VInput, VSelect, VDialog, VIcon...)
+│       ├── layouts/       # AuthLayout, DashboardLayout
+│       ├── pages/         # Dashboard, Documents, Calendar, Templates, Chart, Trash, Settings, HelpCenter, Auth
+│       └── sections/      # Các phân vùng giao diện & ChatBox
+├── tests/                 # Unit & Component tests (Vitest)
+├── nginx.conf             # Production Nginx config (proxy + cache + security headers)
+├── Dockerfile
+└── package.json
 ```
 
----
+## Lệnh phát triển & Kiểm thử
 
-## Hướng dẫn phát triển code
+```bash
+cd frontend
+cp .env.example .env
+npm ci
 
-### 1. Thêm/chỉnh sửa tính năng mới
+npm run dev          # Chạy dev server (http://localhost:5173)
+npm run lint:check   # Kiểm tra ESLint + Oxlint (không sửa file)
+npm run lint         # Tự động sửa lỗi lint
+npm run test         # Chạy bộ test Vitest
+npm run build        # Build production ra dist/
+```
 
-- **src/views/**  
-  Tạo/chỉnh sửa các page chính (mỗi chức năng lớn là 1 view, ví dụ: `Login.vue`, `UserProfile.vue`, `Dashboard.vue`, ...).
-
-- **src/components/**  
-  Tạo các component nhỏ, tái sử dụng cho nhiều page (ví dụ: `BaseButton.vue`, `UserCard.vue`, ...).
-
-- **src/api/**  
-  Tạo file kết nối/logic với backend (chia nhỏ theo domain: `user.js`, `auth.js`, ...).  
-  Đặt axios instance, interceptor tại đây nếu có.
-
-- **src/stores/**  
-  Tạo/chỉnh sửa Pinia store cho các state/phần logic chia sẻ giữa các component/page.
-
-- **src/router/**  
-  Định nghĩa các route, middlewares/router-guards (bảo vệ route, check quyền, ...).
-
-- **src/utils/**  
-  Viết các hàm tiện ích dùng lại nhiều nơi (format date, validate, ...).
-
-- **src/assets/**  
-  Để ảnh, icon, font, style css/scss dùng toàn app.
-
-- **App.vue, main.js**  
-  Chỉ cấu hình root, setup plugin, mount router/store, không viết logic nghiệp vụ ở đây.
-
----
-
-## Quy trình triển khai code mới
-
-1. **Tạo view mới** trong `src/views/` nếu là một page mới (ví dụ: `CourseList.vue`)
-2. **Tạo component** trong `src/components/` nếu cần tái sử dụng (ví dụ: `CourseCard.vue`)
-3. **Khai báo API** trong `src/api/` nếu cần gọi backend (ví dụ: `course.js`)
-4. **Quản lý state** với Pinia store trong `src/stores/` nếu logic phức tạp
-5. **Thêm route** trong `src/router/` để điều hướng tới view mới
-6. **Thêm style, assets** vào `src/assets/` nếu cần
-
----
-
-## Lưu ý
-
-- **Tách biệt rõ view, component, store, api, utils** để dễ bảo trì.
-- **Không để logic xử lý nghiệp vụ vào main.js hay App.vue**.
-- **Mỗi domain (user, course, auth, ...) nên tách file api, store, view, component riêng nếu phức tạp**.
-- **Sử dụng biến môi trường qua file `.env.*`** (ví dụ: cấu hình endpoint backend, token, ...).
-
----
+Xem chi tiết quy chuẩn giao diện tại [`../docs/DESIGN_SYSTEM.md`](../docs/DESIGN_SYSTEM.md).

@@ -3,13 +3,14 @@ import { onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { APP_DOM_EVENTS, ROUTE_NAMES } from '@/constants'
-import { useAuthStore, useFeedbackStore } from '@/stores'
+import { useAuthStore, useFeedbackStore, useThemeStore } from '@/stores'
 import VButton from '@/views/components/VButton/VButton.vue'
 import VConfirmDialog from '@/views/components/VConfirmDialog/VConfirmDialog.vue'
 
 const { t } = useI18n()
 const feedbackStore = useFeedbackStore()
 const authStore = useAuthStore()
+const themeStore = useThemeStore()
 const router = useRouter()
 
 function handleUnauthorized() {
@@ -20,6 +21,7 @@ function handleUnauthorized() {
 }
 
 onMounted(() => {
+  themeStore.setTheme(themeStore.theme)
   window.addEventListener(APP_DOM_EVENTS.AUTH_UNAUTHORIZED, handleUnauthorized)
 })
 
@@ -29,40 +31,48 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <router-view />
+  <v-app class="app-root">
+    <router-view />
 
-  <v-snackbar
-    v-model="feedbackStore.snackbar.visible"
-    :color="feedbackStore.snackbar.color"
-    :timeout="feedbackStore.snackbar.timeout"
-    location="top right"
-  >
-    {{ feedbackStore.snackbar.message }}
-    <template #actions>
-      <VButton
-        variant="ghost"
-        size="xs"
-        class="app-snackbar-close"
-        :label="t('common.close')"
-        @click="feedbackStore.snackbar.visible = false"
-      />
-    </template>
-  </v-snackbar>
+    <v-snackbar
+      v-model="feedbackStore.snackbar.visible"
+      :color="feedbackStore.snackbar.color"
+      :timeout="feedbackStore.snackbar.timeout"
+      location="top right"
+    >
+      {{ feedbackStore.snackbar.message }}
+      <template #actions>
+        <VButton
+          variant="ghost"
+          size="xs"
+          class="app-snackbar-close"
+          :label="t('common.close')"
+          @click="feedbackStore.snackbar.visible = false"
+        />
+      </template>
+    </v-snackbar>
 
-  <VConfirmDialog
-    :model-value="feedbackStore.confirmDialog.visible"
-    :title="feedbackStore.confirmDialog.title"
-    :message="feedbackStore.confirmDialog.message"
-    :confirm-text="feedbackStore.confirmDialog.confirmText"
-    :cancel-text="feedbackStore.confirmDialog.cancelText"
-    :variant="feedbackStore.confirmDialog.color"
-    :icon="feedbackStore.confirmDialog.icon"
-    @confirm="feedbackStore.resolveConfirm(true)"
-    @cancel="feedbackStore.resolveConfirm(false)"
-  />
+    <VConfirmDialog
+      :model-value="feedbackStore.confirmDialog.visible"
+      :title="feedbackStore.confirmDialog.title"
+      :message="feedbackStore.confirmDialog.message"
+      :confirm-text="feedbackStore.confirmDialog.confirmText"
+      :cancel-text="feedbackStore.confirmDialog.cancelText"
+      :variant="feedbackStore.confirmDialog.color"
+      :icon="feedbackStore.confirmDialog.icon"
+      @confirm="feedbackStore.resolveConfirm(true)"
+      @cancel="feedbackStore.resolveConfirm(false)"
+    />
+  </v-app>
 </template>
 
 <style scoped>
+.app-root {
+  min-height: 100dvh;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
 .app-snackbar-close {
   color: var(--color-white);
 }

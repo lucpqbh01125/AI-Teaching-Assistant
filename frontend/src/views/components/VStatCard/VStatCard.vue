@@ -74,20 +74,20 @@ const clampedProgress = computed(() =>
 <style scoped>
 .v-stat-card {
   position: relative;
-  background: var(--color-white);
-  border-radius: var(--radius-lg, 1rem);
-  padding: var(--card-pad, 1.2143rem);
-  border: 0.0714rem solid var(--color-slate-200);
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  padding: var(--card-pad, 1.25rem);
+  border: 1px solid var(--color-border);
   box-shadow: var(--shadow-xs);
   display: flex;
   flex-direction: column;
-  gap: 0.7143rem;
+  gap: 0.625rem;
   min-width: 0;
   overflow: hidden;
   transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease,
-    border-color 0.2s ease;
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    border-color 0.18s ease;
 }
 
 .v-stat-card:hover {

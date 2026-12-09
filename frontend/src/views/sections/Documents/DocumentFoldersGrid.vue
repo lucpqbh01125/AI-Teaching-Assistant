@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div v-if="folders.length" class="folders-section">
     <div
       v-for="folder in folders"
@@ -12,7 +12,7 @@
       </div>
       <div class="folder-name">{{ folder.name }}</div>
       <div class="folder-meta">
-        {{ t('documents.filesCount', { count: folder.document_count || 0 }) }} ・
+        {{ t('documents.filesCount', { count: folder.document_count || 0 }) }} ãƒ»
         {{ folder.total_size_formatted || formatSize(folder.total_size || 0) }}
       </div>
     </div>
@@ -46,7 +46,7 @@ const { t } = useI18n()
 }
 
 .folder {
-  background-color: var(--color-white);
+  background-color: var(--color-surface);
   padding: 1rem;
   border-radius: var(--radius-lg, 1rem);
   border: 0.0714rem solid var(--color-slate-200);

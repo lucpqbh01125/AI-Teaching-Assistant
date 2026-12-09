@@ -17,9 +17,6 @@ export function validateCalendarEvent(eventData, t) {
   if (!eventData?.title?.trim()) {
     errors.title = t('calendar.validation.titleRequired')
   }
-  if (!eventData?.description?.trim()) {
-    errors.description = t('calendar.validation.descriptionRequired')
-  }
 
   const startTime = toBackendDatetime(eventData?.start)
   const endTime = toBackendDatetime(eventData?.end)
@@ -38,11 +35,13 @@ export function buildCalendarEventPayload(eventData, { startTime, endTime }) {
   const parsedRemind = Number.parseInt(eventData.remind, 10)
   return {
     title: eventData.title.trim(),
-    event_type: eventData.type || EVENT_TYPE_OPTIONS[0],
+    event_type: String(eventData.type || EVENT_TYPE_OPTIONS[0]).toLowerCase(),
     start_time: startTime,
     end_time: endTime,
-    description: eventData.description.trim(),
-    location: eventData.location?.trim() || '',
+    description: eventData.description?.trim() || null,
+    location: eventData.location?.trim() || null,
+    is_all_day: Boolean(eventData.isAllDay),
+    color: eventData.color || null,
     reminder_minutes: Number.isNaN(parsedRemind) ? DEFAULT_REMINDER_MINUTES : parsedRemind,
   }
 }

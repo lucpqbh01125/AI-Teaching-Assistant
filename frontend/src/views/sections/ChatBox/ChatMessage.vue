@@ -1,19 +1,38 @@
 <template>
   <div class="chat-message" :class="`chat-message--${message.type}`">
     <div v-if="message.type === 'ai'" class="chat-message__avatar">
-      <VIcon :icon="APP_ICONS.ROBOT" size="1.2857rem" :color="BASE_COLORS.white" />
+      <VIcon :icon="APP_ICONS.ROBOT" size="1.05rem" :color="BASE_COLORS.white" />
     </div>
-    <div class="chat-message__content">
-      {{ message.content }}
+    <div class="chat-message__body">
+      <div
+        v-if="message.type === 'ai'"
+        class="chat-message__content chat-message__markdown"
+        v-html="renderedHtml"
+      />
+      <div v-else class="chat-message__content">
+        {{ message.content }}
+      </div>
+      <div
+        v-if="message.type === 'ai' && Array.isArray(message.sources) && message.sources.length"
+        class="chat-message__sources"
+      >
+        <span v-for="src in message.sources" :key="src" class="chat-message__source-pill">
+          <VIcon :icon="APP_ICONS.DOCUMENTS" size="0.75rem" />
+          <span>{{ src }}</span>
+        </span>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
+import { computed } from 'vue'
+import DOMPurify from 'dompurify'
+import { marked } from 'marked'
 import { APP_ICONS, BASE_COLORS } from '@/constants'
 import VIcon from '@/views/components/VIcon/VIcon.vue'
 
-defineProps({
+const props = defineProps({
   message: {
     type: Object,
     required: true,
@@ -21,12 +40,37 @@ defineProps({
       Boolean(value && value.id && value.type && typeof value.content === 'string'),
   },
 })
+
+marked.setOptions({
+  breaks: true,
+  gfm: true,
+})
+
+function escapeRawHtml(text) {
+  return String(text || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+}
+
+const renderedHtml = computed(() => {
+  if (props.message.type !== 'ai') return ''
+  const safeInput = escapeRawHtml(props.message.content || '')
+  const rawHtml = marked.parse(safeInput)
+  const sanitizer =
+    typeof DOMPurify?.sanitize === 'function'
+      ? DOMPurify
+      : typeof DOMPurify === 'function' && typeof window !== 'undefined'
+        ? DOMPurify(window)
+        : null
+  return sanitizer && sanitizer.isSupported ? sanitizer.sanitize(rawHtml) : rawHtml
+})
 </script>
 
 <style scoped>
 .chat-message {
   display: flex;
-  gap: 0.5714rem;
+  gap: 0.5rem;
   align-items: flex-start;
 }
 
@@ -39,8 +83,8 @@ defineProps({
 }
 
 .chat-message__avatar {
-  width: 2.1429rem;
-  height: 2.1429rem;
+  width: 2rem;
+  height: 2rem;
   border-radius: 50%;
   background: var(--gradient-brand);
   display: flex;
@@ -49,26 +93,86 @@ defineProps({
   flex-shrink: 0;
 }
 
+.chat-message__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  max-width: 18.5rem;
+}
+
 .chat-message__content {
-  padding: 0.7143rem 1rem;
-  border-radius: 1.1429rem;
-  font-size: 1rem;
-  line-height: 1.5;
-  max-width: 19.2857rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: var(--radius-lg);
+  font-size: 0.875rem;
+  line-height: 1.55;
   overflow-wrap: break-word;
-  white-space: pre-wrap;
 }
 
 .chat-message--ai .chat-message__content {
-  background: var(--color-slate-100);
-  color: var(--color-slate-800);
-  border-top-left-radius: 0.2857rem;
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-subtle);
+  border-top-left-radius: 0.25rem;
 }
 
 .chat-message--user .chat-message__content {
   background: var(--color-primary-600);
   color: var(--color-white);
-  border-top-right-radius: 0.2857rem;
+  border-top-right-radius: 0.25rem;
   font-weight: 500;
+  white-space: pre-wrap;
+}
+
+.chat-message__markdown :deep(p) {
+  margin: 0 0 0.4rem;
+}
+
+.chat-message__markdown :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+.chat-message__markdown :deep(ul),
+.chat-message__markdown :deep(ol) {
+  margin: 0.25rem 0 0.4rem;
+  padding-left: 1.25rem;
+}
+
+.chat-message__markdown :deep(h1),
+.chat-message__markdown :deep(h2),
+.chat-message__markdown :deep(h3) {
+  font-size: 0.9375rem;
+  margin: 0.25rem 0 0.35rem;
+}
+
+.chat-message__markdown :deep(code) {
+  padding: 0.1rem 0.3rem;
+  border-radius: 0.25rem;
+  background: var(--color-surface-muted);
+  font-size: 0.8125rem;
+}
+
+.chat-message__markdown :deep(blockquote) {
+  margin: 0.35rem 0;
+  padding-left: 0.625rem;
+  border-left: 3px solid var(--color-primary-500);
+  color: var(--color-text-secondary);
+}
+
+.chat-message__sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.chat-message__source-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-50);
+  color: var(--color-primary-700);
+  font-size: 0.72rem;
+  font-weight: 600;
 }
 </style>

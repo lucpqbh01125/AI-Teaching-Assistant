@@ -37,7 +37,7 @@ defineProps({
   tone: {
     type: String,
     default: 'primary',
-    validator: (v) => ['primary', 'indigo', 'emerald', 'slate', 'rose'].includes(v),
+    validator: (v) => ['primary', 'teal', 'indigo', 'emerald', 'slate', 'rose'].includes(v),
   },
 })
 </script>
@@ -57,31 +57,32 @@ defineProps({
   box-shadow: var(--shadow-sm);
 }
 
-.v-page-banner--primary {
+.v-page-banner--primary,
+.v-page-banner--teal {
   background: var(--gradient-brand-soft);
   color: var(--color-primary-600);
-  border-color: var(--color-primary-100);
+  border-color: var(--color-primary-200);
 }
 
 .v-page-banner--indigo {
-  background: linear-gradient(135deg, var(--color-accent-50) 0%, var(--color-white) 62%, var(--color-primary-50) 100%);
+  background: linear-gradient(135deg, var(--color-accent-50) 0%, var(--color-surface) 62%, var(--color-primary-50) 100%);
   color: var(--color-accent-600);
   border-color: var(--color-accent-200);
 }
 
 .v-page-banner--emerald {
-  background: linear-gradient(135deg, var(--color-success-50) 0%, var(--color-white) 62%, var(--color-primary-50) 100%);
+  background: linear-gradient(135deg, var(--color-success-50) 0%, var(--color-surface) 62%, var(--color-primary-50) 100%);
   color: var(--color-success-700);
   border-color: var(--color-success-200);
 }
 
 .v-page-banner--slate {
-  background: linear-gradient(135deg, var(--color-slate-100) 0%, var(--color-white) 65%, var(--color-slate-50) 100%);
-  color: var(--color-slate-700);
+  background: linear-gradient(135deg, var(--color-surface-subtle) 0%, var(--color-surface) 65%, var(--color-bg) 100%);
+  color: var(--color-text-secondary);
 }
 
 .v-page-banner--rose {
-  background: linear-gradient(135deg, var(--color-danger-50) 0%, var(--color-white) 62%, var(--color-warning-50) 100%);
+  background: linear-gradient(135deg, var(--color-danger-50) 0%, var(--color-surface) 62%, var(--color-warning-50) 100%);
   color: var(--color-danger-600);
   border-color: var(--color-danger-200);
 }
@@ -112,11 +113,11 @@ defineProps({
 }
 
 .v-page-banner__icon {
-  width: 3.4286rem;
-  height: 3.4286rem;
-  border-radius: var(--radius-md, 0.8571rem);
-  background: var(--color-white);
-  border: 0.0714rem solid var(--color-slate-200);
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   box-shadow: var(--shadow-xs);
   display: flex;
   align-items: center;

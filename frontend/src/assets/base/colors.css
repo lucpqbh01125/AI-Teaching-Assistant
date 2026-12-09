@@ -1,104 +1,112 @@
 /* ==========================================================================
-   DESIGN SYSTEM TOKENS — Single source of truth for colors, surfaces & type
-   Loaded globally via `@/assets/base/base.css`.
-   Palette: Slate (neutral) + Royal Blue (primary) + Indigo (accent)
-            + Emerald (success) + Amber (warning) + Rose (danger)
+   WARM ACADEMIC DESIGN SYSTEM TOKENS (Light & Dark Mode)
+   Single source of truth for palette, surfaces, typography, and z-index.
+   Palette: Warm Stone Neutral + Deep Teal Primary + Warm Amber Accent
+            + Forest Emerald (Success) + Amber (Warning) + Crimson (Danger)
    ========================================================================== */
 
-:root {
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
   /* Typography */
+  --font-display:
+    'Plus Jakarta Sans',
+    'Inter',
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
   --font-sans:
     'Inter',
     -apple-system,
     BlinkMacSystemFont,
     'Segoe UI',
     Roboto,
-    Oxygen,
-    Ubuntu,
-    Cantarell,
     'Helvetica Neue',
     sans-serif;
 
   /* Base */
   --color-white: #ffffff;
 
-  /* Neutral Scale — Slate (single neutral ramp across the entire app) */
-  --color-slate-50: #f8fafc;
-  --color-slate-100: #f1f5f9;
-  --color-slate-200: #e2e8f0;
-  --color-slate-300: #cbd5e1;
-  --color-slate-400: #94a3b8;
-  --color-slate-500: #64748b;
-  --color-slate-600: #475569;
-  --color-slate-700: #334155;
-  --color-slate-800: #1e293b;
-  --color-slate-900: #0f172a;
+  /* Neutral Scale — Warm Stone / Ink Slate */
+  --color-slate-50: #f8f7f4;
+  --color-slate-100: #f2f0eb;
+  --color-slate-200: #e4e0d8;
+  --color-slate-300: #cfc9bc;
+  --color-slate-400: #939ea5;
+  --color-slate-500: #6b7a84;
+  --color-slate-600: #52646e;
+  --color-slate-700: #33444e;
+  --color-slate-800: #24343d;
+  --color-slate-900: #142026;
 
-  /* Brand Primary Scale — Royal Blue */
-  --color-primary-50: #eff6ff;
-  --color-primary-100: #dbeafe;
-  --color-primary-200: #bfdbfe;
-  --color-primary-300: #93c5fd;
-  --color-primary-400: #60a5fa;
-  --color-primary-500: #3b82f6;
-  --color-primary-600: #2563eb;
-  --color-primary-700: #1d4ed8;
-  --color-primary-800: #1e40af;
+  /* Brand Primary Scale — Deep Academic Teal */
+  --color-primary-50: #f0fdfa;
+  --color-primary-100: #ccfbf1;
+  --color-primary-200: #99f6e4;
+  --color-primary-300: #5eead4;
+  --color-primary-400: #2dd4bf;
+  --color-primary-500: #14b8a6;
+  --color-primary-600: #0f766e;
+  --color-primary-700: #115e59;
+  --color-primary-800: #134e4a;
   --color-primary: var(--color-primary-600);
 
-  /* Brand Accent Scale — Indigo */
-  --color-accent-50: #eef2ff;
-  --color-accent-200: #c7d2fe;
-  --color-accent-500: #6366f1;
-  --color-accent-600: #4f46e5;
+  /* Brand Accent Scale — Warm Academic Amber */
+  --color-accent-50: #fffbeb;
+  --color-accent-200: #fde68a;
+  --color-accent-500: #f59e0b;
+  --color-accent-600: #d97706;
+  --color-accent: var(--color-accent-600);
 
-  /* Semantic Status — Success (Emerald) */
-  --color-success-50: #ecfdf5;
-  --color-success-200: #a7f3d0;
-  --color-success-500: #10b981;
-  --color-success-700: #047857;
+  /* Semantic Status — Success */
+  --color-success-50: #f0fdf4;
+  --color-success-200: #bbf7d0;
+  --color-success-500: #16a34a;
+  --color-success-700: #15803d;
   --color-success: var(--color-success-500);
 
-  /* Semantic Status — Warning (Amber) */
+  /* Semantic Status — Warning */
   --color-warning-50: #fffbeb;
   --color-warning-200: #fde68a;
-  --color-warning-500: #f59e0b;
+  --color-warning-500: #d97706;
   --color-warning-700: #b45309;
   --color-warning: var(--color-warning-500);
 
-  /* Semantic Status — Danger (Rose/Red) */
+  /* Semantic Status — Danger */
   --color-danger-50: #fef2f2;
   --color-danger-200: #fecaca;
   --color-danger-400: #f87171;
-  --color-danger-500: #ef4444;
-  --color-danger-600: #dc2626;
-  --color-danger-700: #b91c1c;
+  --color-danger-500: #dc2626;
+  --color-danger-600: #b91c1c;
+  --color-danger-700: #991b1b;
   --color-danger: var(--color-danger-500);
 
   /* Translucent Surface, Shadow & Ring Tokens */
   --color-surface-alpha-16: rgba(255, 255, 255, 0.16);
   --color-surface-alpha-24: rgba(255, 255, 255, 0.24);
-  --color-surface-alpha-85: rgba(255, 255, 255, 0.85);
-  --color-surface-alpha-92: rgba(255, 255, 255, 0.92);
+  --color-surface-alpha-85: rgba(255, 255, 255, 0.88);
+  --color-surface-alpha-92: rgba(255, 255, 255, 0.94);
 
-  --color-ink-alpha-04: rgba(15, 23, 42, 0.04);
-  --color-ink-alpha-08: rgba(15, 23, 42, 0.08);
-  --color-ink-alpha-12: rgba(15, 23, 42, 0.12);
-  --color-ink-alpha-18: rgba(15, 23, 42, 0.18);
-  --color-ink-alpha-45: rgba(15, 23, 42, 0.45);
+  --color-ink-alpha-04: rgba(20, 32, 38, 0.04);
+  --color-ink-alpha-08: rgba(20, 32, 38, 0.07);
+  --color-ink-alpha-12: rgba(20, 32, 38, 0.11);
+  --color-ink-alpha-18: rgba(20, 32, 38, 0.16);
+  --color-ink-alpha-45: rgba(20, 32, 38, 0.45);
 
-  --color-primary-alpha-15: rgba(37, 99, 235, 0.15);
-  --color-primary-alpha-28: rgba(37, 99, 235, 0.28);
-  --color-danger-alpha-15: rgba(239, 68, 68, 0.15);
-  --color-danger-alpha-25: rgba(220, 38, 38, 0.25);
+  --color-primary-alpha-15: rgba(15, 118, 110, 0.14);
+  --color-primary-alpha-28: rgba(15, 118, 110, 0.26);
+  --color-danger-alpha-15: rgba(220, 38, 38, 0.14);
+  --color-danger-alpha-25: rgba(185, 28, 28, 0.24);
 
-  /* Semantic Aliases */
+  /* Semantic Surface & Ink Aliases */
   --color-bg: var(--color-slate-50);
   --color-surface: var(--color-white);
-  --color-surface-subtle: var(--color-slate-50);
-  --color-surface-muted: var(--color-slate-100);
+  --color-surface-subtle: var(--color-slate-100);
+  --color-surface-muted: #ebe7de;
   --color-border: var(--color-slate-200);
-  --color-border-subtle: var(--color-slate-100);
+  --color-border-subtle: #efece5;
   --color-border-strong: var(--color-slate-300);
   --color-heading: var(--color-slate-900);
   --color-text: var(--color-slate-800);
@@ -106,17 +114,103 @@
   --color-text-muted: var(--color-slate-500);
   --color-text-placeholder: var(--color-slate-400);
 
-  /* Unified Brand Gradients */
-  --gradient-brand: linear-gradient(
-    135deg,
-    var(--color-primary-600) 0%,
-    var(--color-primary-500) 52%,
-    var(--color-accent-600) 100%
-  );
-  --gradient-brand-soft: linear-gradient(
-    135deg,
-    var(--color-primary-50) 0%,
-    var(--color-white) 60%,
-    var(--color-accent-50) 100%
-  );
+  /* Unified Warm Academic Gradients */
+  --gradient-brand: linear-gradient(135deg, #0f766e 0%, #115e59 60%, #134e4a 100%);
+  --gradient-brand-soft: linear-gradient(135deg, #f0fdfa 0%, #ffffff 55%, #fffbeb 100%);
+
+  /* Centralized Z-Index Scale (ChatBox strictly below Vuetify overlays) */
+  --z-sticky: 100;
+  --z-dropdown: 190;
+  --z-sidebar: 250;
+  --z-bottom-nav: 260;
+  --z-chat: 1100;
+  --z-chat-fab: 1101;
+  --z-overlay: 2400;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-white: #ffffff;
+
+  /* Dark Neutral Scale */
+  --color-slate-50: #0b1117;
+  --color-slate-100: #111922;
+  --color-slate-200: #1d2a37;
+  --color-slate-300: #2e4052;
+  --color-slate-400: #6d8090;
+  --color-slate-500: #8fa1b0;
+  --color-slate-600: #b2c2cf;
+  --color-slate-700: #cdd8e1;
+  --color-slate-800: #e2eaf0;
+  --color-slate-900: #f4f7f9;
+
+  /* Bright Teal Primary for Dark Surfaces */
+  --color-primary-50: rgba(20, 184, 166, 0.14);
+  --color-primary-100: rgba(20, 184, 166, 0.22);
+  --color-primary-200: rgba(45, 212, 191, 0.34);
+  --color-primary-300: #5eead4;
+  --color-primary-400: #2dd4bf;
+  --color-primary-500: #14b8a6;
+  --color-primary-600: #14b8a6;
+  --color-primary-700: #0d9488;
+  --color-primary-800: #0f766e;
+  --color-primary: var(--color-primary-500);
+
+  /* Warm Amber Accent for Dark */
+  --color-accent-50: rgba(245, 158, 11, 0.15);
+  --color-accent-200: rgba(245, 158, 11, 0.32);
+  --color-accent-500: #f59e0b;
+  --color-accent-600: #fbbf24;
+  --color-accent: var(--color-accent-500);
+
+  /* Semantic Status — Dark */
+  --color-success-50: rgba(34, 197, 94, 0.15);
+  --color-success-200: rgba(34, 197, 94, 0.35);
+  --color-success-500: #22c55e;
+  --color-success-700: #4ade80;
+
+  --color-warning-50: rgba(245, 158, 11, 0.15);
+  --color-warning-200: rgba(245, 158, 11, 0.35);
+  --color-warning-500: #f59e0b;
+  --color-warning-700: #fbbf24;
+
+  --color-danger-50: rgba(239, 68, 68, 0.15);
+  --color-danger-200: rgba(239, 68, 68, 0.35);
+  --color-danger-400: #f87171;
+  --color-danger-500: #ef4444;
+  --color-danger-600: #f87171;
+  --color-danger-700: #fca5a5;
+
+  --color-surface-alpha-16: rgba(255, 255, 255, 0.1);
+  --color-surface-alpha-24: rgba(255, 255, 255, 0.16);
+  --color-surface-alpha-85: rgba(17, 25, 34, 0.88);
+  --color-surface-alpha-92: rgba(17, 25, 34, 0.94);
+
+  --color-ink-alpha-04: rgba(0, 0, 0, 0.25);
+  --color-ink-alpha-08: rgba(0, 0, 0, 0.36);
+  --color-ink-alpha-12: rgba(0, 0, 0, 0.45);
+  --color-ink-alpha-18: rgba(0, 0, 0, 0.56);
+  --color-ink-alpha-45: rgba(0, 0, 0, 0.72);
+
+  --color-primary-alpha-15: rgba(20, 184, 166, 0.2);
+  --color-primary-alpha-28: rgba(20, 184, 166, 0.34);
+  --color-danger-alpha-15: rgba(239, 68, 68, 0.22);
+  --color-danger-alpha-25: rgba(239, 68, 68, 0.34);
+
+  --color-bg: #0b1117;
+  --color-surface: #111922;
+  --color-surface-subtle: #17222e;
+  --color-surface-muted: #1e2c3b;
+  --color-border: #223242;
+  --color-border-subtle: #1a2734;
+  --color-border-strong: #32475c;
+  --color-heading: #f4f7f9;
+  --color-text: #dce4ea;
+  --color-text-secondary: #9fb0be;
+  --color-text-muted: #708496;
+  --color-text-placeholder: #5a6d7e;
+
+  --gradient-brand: linear-gradient(135deg, #0f766e 0%, #115e59 55%, #164e63 100%);
+  --gradient-brand-soft: linear-gradient(135deg, #13252a 0%, #111922 60%, #241e14 100%);
 }

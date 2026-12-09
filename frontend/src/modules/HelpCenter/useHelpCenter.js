@@ -1,7 +1,9 @@
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { SupportApi } from '@/api'
 import { APP_ICONS } from '@/constants'
 import ToastService from '@/services/toast.service'
+import { extractApiErrorMessage } from '@/utils/error'
 
 /**
  * Single-responsibility composable for Help Center catalog, FAQ search, and contact form.
@@ -103,19 +105,35 @@ export function useHelpCenter() {
     email: '',
     message: '',
   })
+  const submitting = ref(false)
 
-  const submitContactForm = () => {
-    if (
-      !contactForm.value.name.trim() ||
-      !contactForm.value.email.trim() ||
-      !contactForm.value.message.trim()
-    ) {
+  const submitContactForm = async () => {
+    if (submitting.value) return
+    const name = contactForm.value.name.trim()
+    const email = contactForm.value.email.trim()
+    const message = contactForm.value.message.trim()
+    if (!name || !email || !message) {
       ToastService.error(t('helpCenter.contact.fillAllFields'))
       return
     }
 
-    contactForm.value = { name: '', email: '', message: '' }
-    ToastService.success(t('helpCenter.contact.thankYou'))
+    submitting.value = true
+    try {
+      await SupportApi.createTicket(
+        {
+          subject: `Support request from ${name}`,
+          category: 'general',
+          message: `From: ${name} (${email})\n\n${message}`,
+        },
+        { silentError: true }
+      )
+      contactForm.value = { name: '', email: '', message: '' }
+      ToastService.success(t('helpCenter.contact.thankYou'))
+    } catch (error) {
+      ToastService.error(extractApiErrorMessage(error, t('common.errorOccurred')))
+    } finally {
+      submitting.value = false
+    }
   }
 
   return {
@@ -124,6 +142,7 @@ export function useHelpCenter() {
     filteredHelpCards,
     filteredFaqs,
     contactForm,
+    submitting,
     toggleFaq,
     submitContactForm,
   }

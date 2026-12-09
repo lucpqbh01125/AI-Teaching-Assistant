@@ -1,310 +1,134 @@
 /* ==========================================================================
-   FULL-SPECTRUM RESPONSIVE SYSTEM (iPhone 5 320x568 -> iPhone 18 Pro Max -> 4K)
-   All dimensions in rem (root scale in base.css; media queries in browser rem).
-   Zero-gap Mobile-First cascade covering:
-     1. iPhone 5 / SE 1st Gen / Fold Cover (<= 20rem)
-     2. Ultra-Compact (20.0625rem - 22.4375rem)
-     3. iPhone 12 mini (22.5rem)
-     4. iPhone 6/7/8/SE2/X/13 mini (23.4375rem)
-     5. iPhone 12/13/14/15/16 (24.375rem)
-     6. iPhone 16/17/18 Pro (25.125rem)
-     7. iPhone Plus / XR / Air (25.875rem)
-     8. iPhone 12-15 Pro Max / Plus (26.75rem)
-     9. iPhone 16/17/18 Pro Max (27.5rem+)
-    10. Tablet (48rem), Desktop (64rem), and Wide (90rem)
-    11. Height Guards: iPhone 5 (<= 35.5rem) & Landscape (<= 31.25rem)
+   CLEAN RESPONSIVE SYSTEM — 16px Root Rem Scale
+   Standard Mobile-First Breakpoints:
+     sm: 40rem (640px)
+     md: 48rem (768px) — Switch from Mobile Bottom Nav to Desktop Sidebar
+     lg: 64rem (1024px)
+     xl: 80rem (1280px)
+   Zero !important hacks; every spacing variable defined cleanly once.
    ========================================================================== */
 
 :root {
-  /* Safe-area insets (Dynamic Island / Notch / Home Indicator) */
+  /* Safe-area insets */
   --safe-top: env(safe-area-inset-top, 0rem);
   --safe-bottom: env(safe-area-inset-bottom, 0rem);
   --safe-left: env(safe-area-inset-left, 0rem);
   --safe-right: env(safe-area-inset-right, 0rem);
 
-  /* Shell geometry (iPhone 5 320px Mobile-First defaults) */
-  --header-h: 3.7143rem;
-  --bottom-nav-h: 4.2857rem;
-  --sidebar-w: 17.7143rem;
-  --sidebar-collapsed-w: 5.2857rem;
-  --target-size: 2.7143rem;
+  /* Shell geometry */
+  --header-h: 3.75rem;
+  --bottom-nav-h: 4rem;
+  --sidebar-w: 16rem;
+  --sidebar-collapsed-w: 4.75rem;
+  --target-size: 2.5rem;
 
-  /* Fluid spacing & surface tokens (iPhone 5 <= 320px base) */
-  --page-px: 0.7143rem;
-  --page-pt: 0.8571rem;
+  /* Fluid spacing & surface tokens */
+  --page-px: 1rem;
+  --page-pt: 1rem;
   --page-pb: calc(var(--bottom-nav-h) + 1.5rem + var(--safe-bottom));
-  --section-gap: 1rem;
-  --grid-gap: 0.7143rem;
-  --card-pad: 0.9286rem;
+  --page-pad-x: var(--page-px);
+  --page-pad-y: var(--page-pt);
+  --section-gap: 1.125rem;
+  --grid-gap: 0.875rem;
+  --card-pad: 1rem;
 
-  /* Design System Radius & Shadow Scale */
-  --radius-sm: 0.5714rem;
-  --radius-md: 0.8571rem;
-  --radius-lg: 1.1429rem;
-  --radius-xl: 1.4286rem;
-  --radius-pill: 71.3571rem;
+  /* Radius Scale */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+  --radius-pill: 9999px;
 
-  --shadow-xs: 0 0.0714rem 0.2143rem var(--color-ink-alpha-04);
-  --shadow-sm: 0 0.1429rem 0.5714rem var(--color-ink-alpha-08);
-  --shadow-md: 0 0.4286rem 1.4286rem var(--color-ink-alpha-12);
-  --shadow-lg: 0 0.8571rem 2.2857rem var(--color-ink-alpha-18);
+  /* Crisp Subtle Elevation Scale */
+  --shadow-xs: 0 1px 2px var(--color-ink-alpha-04);
+  --shadow-sm: 0 2px 8px var(--color-ink-alpha-08);
+  --shadow-md: 0 6px 20px var(--color-ink-alpha-12);
+  --shadow-lg: 0 14px 36px var(--color-ink-alpha-18);
 
-  /* Fluid Typography Scale (compact on iPhone 5) */
-  --fs-xs: 0.7857rem;
-  --fs-sm: 0.8571rem;
-  --fs-base: 0.9286rem;
+  /* Typography Scale (16px base) */
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-base: 0.9375rem;
   --fs-md: 1rem;
-  --fs-lg: 1.1429rem;
-  --fs-xl: 1.3571rem;
-  --fs-2xl: 1.6429rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.375rem;
+  --fs-2xl: 1.625rem;
 }
 
 @media (pointer: coarse) {
   :root {
-    --target-size: 3rem;
+    --target-size: 2.75rem;
   }
-}
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
 }
 
 html,
 body {
-  margin: 0;
-  padding: 0;
   width: 100%;
   max-width: 100%;
   overflow-x: hidden;
   -webkit-text-size-adjust: 100%;
-  background-color: var(--color-bg);
 }
 
 #app {
   width: 100%;
-  max-width: 100%;
   min-height: 100dvh;
-  overflow-x: hidden;
 }
 
-/* --------------------------------------------------------------------------
-   1. Ascending Phone Tiers (iPhone 5 -> 12 mini -> SE -> 15/16 -> 18 Pro Max)
-   -------------------------------------------------------------------------- */
-
-/* >= 360px (iPhone 12 mini) */
-@media (min-width: 22.5rem) {
+/* >= 640px (sm) */
+@media (min-width: 40rem) {
   :root {
-    --header-h: 3.8571rem;
-    --page-px: 0.9286rem;
-    --page-pt: 1rem;
-    --grid-gap: 0.8571rem;
-    --card-pad: 1.0714rem;
-    --fs-base: 0.9643rem;
-  }
-}
-
-/* >= 375px (iPhone 6/7/8, X/XS/11 Pro/13 mini/SE2/SE3) */
-@media (min-width: 23.4375rem) {
-  :root {
-    --header-h: 4rem;
-    --page-px: 1.0714rem;
-    --section-gap: 1.1429rem;
-    --grid-gap: 0.9286rem;
-    --fs-base: 1rem;
-  }
-}
-
-/* >= 390px (iPhone 12/13/14/15/16) */
-@media (min-width: 24.375rem) {
-  :root {
-    --page-px: 1.1429rem;
-    --section-gap: 1.2857rem;
-    --card-pad: 1.1429rem;
-  }
-}
-
-/* >= 402px (iPhone 16/17/18 Pro) */
-@media (min-width: 25.125rem) {
-  :root {
-    --page-px: 1.2143rem;
+    --page-px: 1.25rem;
+    --page-pt: 1.25rem;
+    --card-pad: 1.125rem;
     --grid-gap: 1rem;
   }
 }
 
-/* >= 414px (iPhone Plus / XR / 11 / Air) */
-@media (min-width: 25.875rem) {
-  :root {
-    --page-px: 1.2857rem;
-    --section-gap: 1.3571rem;
-    --card-pad: 1.2857rem;
-    --fs-xl: 1.4286rem;
-  }
-}
-
-/* >= 428px (iPhone 12/13/14/15 Pro Max & 14/15/16 Plus) */
-@media (min-width: 26.75rem) {
-  :root {
-    --header-h: 4.1429rem;
-    --page-px: 1.3571rem;
-    --section-gap: 1.4286rem;
-    --grid-gap: 1.0714rem;
-  }
-}
-
-/* >= 440px (iPhone 16/17/18 Pro Max) */
-@media (min-width: 27.5rem) {
-  :root {
-    --header-h: 4.2857rem;
-    --page-px: 1.4286rem;
-    --section-gap: 1.5rem;
-    --card-pad: 1.3571rem;
-    --fs-2xl: 1.7857rem;
-  }
-}
-
-/* >= 768px (Tablet / iPad) */
+/* >= 768px (md — Desktop Shell) */
 @media (min-width: 48rem) {
   :root {
-    --header-h: 4.5714rem;
-    --page-px: 1.7143rem;
-    --page-pt: 1.4286rem;
-    --page-pb: 2.2857rem;
-    --section-gap: 1.7143rem;
-    --grid-gap: 1.2857rem;
-    --card-pad: 1.4286rem;
-    --fs-xl: 1.5714rem;
-    --fs-2xl: 1.9286rem;
+    --header-h: 4rem;
+    --page-px: 1.5rem;
+    --page-pt: 1.5rem;
+    --page-pb: 2rem;
+    --section-gap: 1.25rem;
+    --grid-gap: 1.125rem;
+    --card-pad: 1.25rem;
+    --fs-xl: 1.5rem;
+    --fs-2xl: 1.75rem;
   }
 }
 
-/* >= 1024px (Desktop / Laptop) */
+/* >= 1024px (lg) */
 @media (min-width: 64rem) {
   :root {
-    --header-h: 4.8571rem;
+    --page-px: 1.75rem;
+    --page-pt: 1.625rem;
+    --section-gap: 1.5rem;
+    --grid-gap: 1.25rem;
+    --card-pad: 1.375rem;
+  }
+}
+
+/* >= 1280px (xl) */
+@media (min-width: 80rem) {
+  :root {
     --page-px: 2rem;
-    --page-pt: 1.7143rem;
-    --page-pb: 2.5714rem;
-    --section-gap: 1.7143rem;
-    --grid-gap: 1.4286rem;
-    --card-pad: 1.5714rem;
-    --fs-2xl: 2.0714rem;
+    --card-pad: 1.5rem;
   }
 }
 
-/* >= 1440px (Wide / 2K / 4K Desktop) */
-@media (min-width: 90rem) {
-  :root {
-    --page-px: 2.5714rem;
-    --grid-gap: 1.7143rem;
-  }
-}
-
-/* --------------------------------------------------------------------------
-   2. Height Guards (iPhone 5 <= 35.5rem height & Phone Landscape <= 31.25rem)
-   -------------------------------------------------------------------------- */
-@media (max-width: 22.4375rem) and (max-height: 35.5rem) {
-  :root {
-    --header-h: 3.4286rem;
-    --bottom-nav-h: 3.8571rem;
-    --page-pt: 0.7143rem;
-    --section-gap: 0.8571rem;
-    --card-pad: 0.8571rem;
-  }
-}
-
-@media (max-width: 63.999rem) and (max-height: 31.25rem) {
-  :root {
-    --header-h: 3.4286rem;
-    --bottom-nav-h: 3.5714rem;
-    --page-px: max(1rem, var(--safe-left), var(--safe-right));
-    --page-pt: 0.6429rem;
-    --section-gap: 0.9286rem;
-  }
-}
-
-/* --------------------------------------------------------------------------
-   3. Responsive Utility Primitives
-   -------------------------------------------------------------------------- */
-.r-container {
-  container-type: inline-size;
-  inline-size: 100%;
-  min-inline-size: 0;
-}
-
-.r-grid-2 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--grid-gap);
-}
-
-.r-grid-3 {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--grid-gap);
-}
-
-.r-grid-4 {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--grid-gap);
-}
-
-.r-grid-auto {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.7143rem), 1fr));
-  gap: var(--grid-gap);
-}
-
-.r-grid-2 > *,
-.r-grid-3 > *,
-.r-grid-4 > *,
-.r-grid-auto > * {
-  min-inline-size: 0;
-}
-
-.r-scroll-x {
-  width: 100%;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
-
-@media (max-width: 63.999rem) {
-  .r-grid-4 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 47.999rem) {
-  .r-grid-2,
-  .r-grid-3 {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 22.4375rem) {
-  .r-grid-4 {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* --------------------------------------------------------------------------
-   4. Page Content Safe Shell Guards (Zero horizontal overflow 20rem -> 4K)
-   -------------------------------------------------------------------------- */
+/* Main Page Content Container */
 .app-content-scroll .main-content {
-  width: 100% !important;
-  max-width: 100% !important;
-  min-width: 0 !important;
-  margin-left: 0 !important;
-  padding: var(--page-pt) var(--page-px) var(--page-pb) !important;
-  overflow-y: visible !important;
-  overflow-x: visible !important;
-  height: auto !important;
+  width: 100%;
+  max-width: 90rem;
+  margin-inline: auto;
+  padding: var(--page-pt) var(--page-px) var(--page-pb);
 }
 
-.app-content-scroll .files-table,
-.app-content-scroll .activities-table {
-  width: 100%;
-  max-width: 100%;
+/* Calendar safe bottom clearance on mobile so bottom nav never obscures day slots */
+@media (max-width: 47.9375rem) {
+  .app-content-scroll--fixed {
+    padding-bottom: calc(var(--bottom-nav-h) + var(--safe-bottom));
+  }
 }

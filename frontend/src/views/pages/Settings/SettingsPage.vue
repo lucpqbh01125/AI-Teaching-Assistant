@@ -125,7 +125,7 @@ onMounted(initSettings)
   justify-content: flex-end;
   gap: 0.8571rem;
   padding: 1rem var(--card-pad, 1.5rem);
-  background: var(--color-white);
+  background: var(--color-surface);
   border: 0.0714rem solid var(--color-slate-200);
   border-radius: var(--radius-lg, 1.1429rem);
   box-shadow: var(--shadow-xs);

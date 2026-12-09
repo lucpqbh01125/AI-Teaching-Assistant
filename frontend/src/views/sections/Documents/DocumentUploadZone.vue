@@ -92,7 +92,7 @@ const onDrop = (event) => {
   width: 3rem;
   height: 3rem;
   border-radius: var(--radius-md, 0.8571rem);
-  background: var(--color-white);
+  background: var(--color-surface);
   color: var(--color-primary-600);
   border: 0.0714rem solid var(--color-primary-100);
   display: flex;

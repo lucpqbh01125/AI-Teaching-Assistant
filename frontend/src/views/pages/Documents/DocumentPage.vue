@@ -215,6 +215,7 @@
         @open-folder="navigateToFolder"
         @view-file="handleView"
         @download-file="handleDownload"
+        @process-file="handleProcess"
         @delete-file="handleDelete"
         @upload-folder="triggerFolderFileUpload"
         @delete-folder="deleteFolder"
@@ -283,6 +284,7 @@ const {
   handleDownload,
   handleView,
   handleDelete,
+  handleProcess,
   createFolder,
   deleteFolder,
   triggerFolderFileUpload,
@@ -317,7 +319,8 @@ watch(
     if (String(selectedFolderId.value ?? '') !== String(parsedId ?? '')) {
       goToFolder(parsedId)
     }
-  }
+  },
+  { immediate: true }
 )
 
 const folderBreadcrumbs = computed(() => {
@@ -450,7 +453,7 @@ const clearDocumentFilters = () => {
   display: inline-flex;
   align-items: center;
   padding: 0.2143rem;
-  background: var(--color-white);
+  background: var(--color-surface);
   border: 0.0714rem solid var(--color-slate-200);
   border-radius: var(--radius-md, 0.7143rem);
   gap: 0.2143rem;
@@ -487,7 +490,7 @@ const clearDocumentFilters = () => {
   padding: 0.4286rem 0.6429rem;
   margin-bottom: 1rem;
   border-radius: var(--radius-md, 0.7143rem);
-  background: var(--color-white);
+  background: var(--color-surface);
   border: 0.0714rem solid var(--color-slate-200);
   min-width: 0;
 }

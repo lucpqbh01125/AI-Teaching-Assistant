@@ -148,7 +148,7 @@ const roleOptions = computed(() => [
 
 <style scoped>
 .settings-section {
-  background: var(--color-white);
+  background: var(--color-surface);
   border-radius: var(--radius-lg, 1.1429rem);
   padding: var(--card-pad, 1.5714rem);
   margin-bottom: var(--section-gap, 1.5rem);

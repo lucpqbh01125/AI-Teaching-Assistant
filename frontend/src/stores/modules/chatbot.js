@@ -97,7 +97,10 @@ export const useChatbotStore = defineStore('chatbot', () => {
       }
 
       if (savedAi) {
-        messages.value.push(savedAi)
+        messages.value.push({
+          ...savedAi,
+          sources: Array.isArray(res?.sources) ? res.sources : [],
+        })
       }
     } catch (error) {
       if (!isCanceledError(error)) {

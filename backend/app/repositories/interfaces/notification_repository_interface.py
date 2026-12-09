@@ -49,6 +49,10 @@ class NotificationRepositoryInterface(BaseRepositoryInterface[Notification]):
         raise NotImplementedError
 
     @abstractmethod
+    def mark_all_read(self, user_id: int) -> int:
+        raise NotImplementedError
+
+    @abstractmethod
     def update_status_by_message(
         self,
         *,

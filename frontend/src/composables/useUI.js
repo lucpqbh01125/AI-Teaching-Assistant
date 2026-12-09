@@ -1,11 +1,12 @@
 import { computed, ref, watch, nextTick } from 'vue'
+import { Chart } from 'chart.js'
 import { useResponsive } from './useResponsive'
 
 const refreshChartInstances = async () => {
   await nextTick()
   const canvases = document.querySelectorAll('.chart-container canvas')
   canvases.forEach((canvas) => {
-    const chart = canvas.__chartjs__
+    const chart = Chart.getChart(canvas)
     if (chart && typeof chart.resize === 'function') {
       chart.resize()
     }

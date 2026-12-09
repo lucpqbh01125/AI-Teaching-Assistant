@@ -85,6 +85,16 @@ def get_notification_stats_endpoint(
     return notification_service.get_notification_stats(current_user.id)
 
 
+@router.post("/mark-all-read")
+def mark_all_notifications_read_endpoint(
+    notification_service: NotificationServiceInterface = Depends(
+        get_notification_service
+    ),
+    current_user: User = Depends(get_current_user),
+):
+    return notification_service.mark_all_read(current_user.id)
+
+
 @router.patch("/respond-status")
 def update_respond_status_by_message_endpoint(
     status_update: NotificationRespondStatusUpdate,

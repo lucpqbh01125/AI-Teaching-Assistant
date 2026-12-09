@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="not-found-page">
     <div class="not-found-card">
       <div class="not-found-icon">
@@ -45,7 +45,7 @@ const { t } = useI18n()
   max-width: 28rem;
   width: 100%;
   padding: 2.2857rem 1.7143rem;
-  background: var(--color-white);
+  background: var(--color-surface);
   border-radius: var(--radius-xl, 1.4286rem);
   border: 0.0714rem solid var(--color-slate-200);
   box-shadow: var(--shadow-md);

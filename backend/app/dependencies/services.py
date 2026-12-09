@@ -149,8 +149,9 @@ def get_notification_service(
     notification_repo: NotificationRepositoryInterface = Depends(
         get_notification_repository
     ),
+    event_repo: EventRepositoryInterface = Depends(get_event_repository),
 ) -> NotificationServiceInterface:
-    return NotificationService(notification_repo)
+    return NotificationService(notification_repo, event_repo)
 
 
 def get_template_service(

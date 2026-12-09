@@ -6,16 +6,21 @@
 
       <div class="faq-list">
         <div v-for="faq in faqs" :key="faq.id" class="faq-item">
-          <div class="faq-question" @click="$emit('toggle', faq.id)">
+          <button
+            type="button"
+            class="faq-question"
+            :aria-expanded="faq.isOpen"
+            @click="$emit('toggle', faq.id)"
+          >
             <h3>{{ faq.question }}</h3>
             <div class="faq-icon" :class="{ active: faq.isOpen }">
               <VIcon
                 :icon="APP_ICONS.CHEVRON_DOWN"
-                size="1.4286rem"
+                size="1.25rem"
                 :color="BASE_COLORS.slate500"
               />
             </div>
-          </div>
+          </button>
           <div class="faq-answer" :class="{ active: faq.isOpen }">
             <p>{{ faq.answer }}</p>
           </div>
@@ -45,7 +50,7 @@ const { t } = useI18n()
   width: 100%;
   min-width: 0;
   padding: var(--card-pad, 1.7143rem);
-  background-color: var(--color-white);
+  background-color: var(--color-surface);
   border-radius: var(--radius-lg, 1.1429rem);
   border: 0.0714rem solid var(--color-slate-200);
   box-shadow: var(--shadow-xs);
@@ -88,17 +93,22 @@ const { t } = useI18n()
 }
 
 .faq-item:hover {
-  background-color: var(--color-white);
+  background-color: var(--color-surface);
   border-color: var(--color-primary-200);
   box-shadow: var(--shadow-xs);
 }
 
 .faq-question {
+  width: 100%;
+  border: none;
+  background: transparent;
+  text-align: left;
+  font-family: inherit;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 0.75rem;
-  padding: 1.0714rem 1.2143rem;
+  padding: 1rem 1.125rem;
   cursor: pointer;
   transition: background-color 0.18s ease;
 }
@@ -131,7 +141,7 @@ const { t } = useI18n()
   transition:
     max-height 0.3s ease,
     padding 0.3s ease;
-  background-color: var(--color-white);
+  background-color: var(--color-surface);
 }
 
 .faq-answer.active {

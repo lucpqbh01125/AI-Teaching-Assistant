@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="chat-input">
     <VInput
       ref="inputRef"
@@ -69,7 +69,7 @@ defineExpose({
   gap: 0.5714rem;
   padding: 0.7857rem 0.9286rem;
   border-top: 0.0714rem solid var(--color-slate-200);
-  background: var(--color-white);
+  background: var(--color-surface);
   align-items: center;
 }
 </style>

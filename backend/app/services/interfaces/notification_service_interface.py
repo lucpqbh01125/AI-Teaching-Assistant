@@ -52,6 +52,10 @@ class NotificationServiceInterface(ABC):
         raise NotImplementedError
 
     @abstractmethod
+    def mark_all_read(self, user_id: int) -> Dict[str, Any]:
+        raise NotImplementedError
+
+    @abstractmethod
     def delete_user_notification(
         self, notification_id: int, user_id: int
     ) -> Dict[str, Any]:

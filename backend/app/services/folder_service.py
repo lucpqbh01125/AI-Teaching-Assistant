@@ -1,6 +1,6 @@
-"""Folder management business logic with cycle detection and O(N) tree/count queries."""
+"""Folder management business logic with recursive subtree delete/restore & cycle detection."""
 
-from collections import defaultdict
+from collections import defaultdict, deque
 from typing import Any, Dict, List, Optional
 
 from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP, DEFAULT_TRASH_RETENTION_DAYS
@@ -24,7 +24,7 @@ from schemas.folder import (
     FolderUpdate,
 )
 from services.interfaces.folder_service_interface import FolderServiceInterface
-from utils.datetime_utils import utc_now
+from utils.datetime_utils import to_utc, utc_now
 from utils.file_handler import delete_file
 
 
@@ -52,6 +52,32 @@ class FolderService(FolderServiceInterface):
     def _get_owned_active_folder(self, folder_id: int, owner_id: int) -> Folder:
         folder = self._folder_repo.get_active(folder_id)
         return ensure_owned_resource(folder, owner_id, resource_name="Folder")
+
+    def _collect_subtree_folders(self, root_folder_id: int, owner_id: int) -> List[Folder]:
+        """Return root folder and all recursive descendant folders owned by owner_id."""
+        all_folders = self._folder_repo.list_all_by_owner(owner_id)
+        by_id = {f.id: f for f in all_folders}
+        children_map: Dict[Optional[int], List[Folder]] = defaultdict(list)
+        for f in all_folders:
+            children_map[f.parent_id].append(f)
+
+        root = by_id.get(root_folder_id)
+        if root is None:
+            return []
+
+        result: List[Folder] = []
+        visited = set()
+        queue = deque([root])
+        while queue:
+            current = queue.popleft()
+            if current.id in visited:
+                continue
+            visited.add(current.id)
+            result.append(current)
+            for child in children_map.get(current.id, []):
+                if child.id not in visited:
+                    queue.append(child)
+        return result
 
     def _ensure_no_folder_cycle(
         self, folder_id: int, new_parent_id: Optional[int], owner_id: int
@@ -223,39 +249,56 @@ class FolderService(FolderServiceInterface):
         owner_id: int,
         hard_delete: bool = False,
     ) -> Dict[str, Any]:
-        folder = self._get_owned_active_folder(folder_id, owner_id)
-        folder_name = folder.name
-
         if hard_delete:
-            docs = self._document_repo.list_in_folders([folder_id], owner_id=owner_id)
+            folder = ensure_owned_resource(
+                self._folder_repo.get_by_id(folder_id), owner_id, resource_name="Folder"
+            )
+            folder_name = folder.name
+            subtree_folders = self._collect_subtree_folders(folder_id, owner_id)
+            subtree_ids = [f.id for f in subtree_folders] or [folder_id]
+            docs = self._document_repo.list_in_folders(subtree_ids, owner_id=owner_id)
             file_paths = [doc.file_path for doc in docs if doc.file_path]
+
             self._folder_repo.delete(folder)
-            for path in file_paths:
+            for path in set(file_paths):
                 delete_file(path)
+
             return {
                 "message": f"Folder '{folder_name}' permanently deleted",
                 "folder_id": folder_id,
                 "deleted_at": utc_now().isoformat(),
                 "type": "hard_delete",
+                "subfolders_affected": max(len(subtree_ids) - 1, 0),
+                "documents_affected": len(docs),
             }
 
-        # Atomic soft-delete of folder + its active documents in one commit
-        self._folder_repo.soft_delete(folder, commit=False)
+        folder = self._get_owned_active_folder(folder_id, owner_id)
+        folder_name = folder.name
+        deleted_ts = utc_now()
+
+        subtree_folders = [
+            f for f in self._collect_subtree_folders(folder_id, owner_id) if not f.is_deleted
+        ]
+        subtree_ids = [f.id for f in subtree_folders] or [folder_id]
+
+        for sub in subtree_folders:
+            self._folder_repo.soft_delete(sub, commit=False, deleted_at=deleted_ts)
+
         docs = self._document_repo.list_in_folders(
-            [folder_id], owner_id=owner_id, is_deleted=False
+            subtree_ids, owner_id=owner_id, is_deleted=False
         )
         for doc in docs:
-            self._document_repo.soft_delete(doc, commit=False)
+            self._document_repo.soft_delete(doc, commit=False, deleted_at=deleted_ts)
+
         self._folder_repo.commit()
         self._folder_repo.refresh(folder)
 
         return {
             "message": f"Folder '{folder_name}' moved to trash",
             "folder_id": folder_id,
-            "deleted_at": (
-                folder.deleted_at.isoformat() if folder.deleted_at else utc_now().isoformat()
-            ),
+            "deleted_at": deleted_ts.isoformat(),
             "type": "soft_delete",
+            "subfolders_affected": max(len(subtree_folders) - 1, 0),
             "documents_affected": len(docs),
         }
 
@@ -266,20 +309,56 @@ class FolderService(FolderServiceInterface):
         if not folder.is_deleted:
             raise NotFoundError("Folder not found in trash")
 
-        # Atomic restore of folder + its trashed documents in one commit
-        self._folder_repo.restore(folder, commit=False)
+        # Verify parent folder is active; otherwise detach to root so restored folder stays visible
+        target_parent_id = folder.parent_id
+        if target_parent_id is not None:
+            parent_folder = self._folder_repo.get_active(target_parent_id)
+            if parent_folder is None or parent_folder.owner_id != owner_id:
+                target_parent_id = None
+
+        if self._folder_repo.check_name_exists(
+            folder.name, owner_id, target_parent_id, exclude_folder_id=folder_id
+        ):
+            raise ConflictError(
+                f"Folder '{folder.name}' already exists in the restore destination"
+            )
+
+        folder.parent_id = target_parent_id
+        root_deleted_ts = to_utc(folder.deleted_at) if folder.deleted_at else None
+
+        subtree_folders = self._collect_subtree_folders(folder_id, owner_id)
+        restored_folder_ids: List[int] = []
+        for sub in subtree_folders:
+            if not sub.is_deleted:
+                continue
+            if sub.id == folder_id or root_deleted_ts is None or (
+                sub.deleted_at is not None
+                and abs((to_utc(sub.deleted_at) - root_deleted_ts).total_seconds()) <= 2
+            ):
+                self._folder_repo.restore(sub, commit=False)
+                restored_folder_ids.append(sub.id)
+
         docs = self._document_repo.list_in_folders(
-            [folder_id], owner_id=owner_id, is_deleted=True
+            restored_folder_ids, owner_id=owner_id, is_deleted=True
         )
+        restored_docs = 0
         for doc in docs:
-            self._document_repo.restore(doc, commit=False)
+            if root_deleted_ts is None or (
+                doc.deleted_at is not None
+                and abs((to_utc(doc.deleted_at) - root_deleted_ts).total_seconds()) <= 2
+            ):
+                self._document_repo.restore(doc, commit=False)
+                restored_docs += 1
+
         self._folder_repo.commit()
 
         return {
             "message": f"Folder '{folder.name}' restored from trash",
             "folder_id": folder_id,
+            "parent_id": target_parent_id,
             "restored_at": utc_now().isoformat(),
-            "documents_restored": len(docs),
+            "subfolders_restored": max(len(restored_folder_ids) - 1, 0),
+            "documents_restored": restored_docs,
         }
 
     def list_user_trash_folders(
@@ -347,18 +426,26 @@ class FolderService(FolderServiceInterface):
         owner_id: Optional[int] = None,
         days: int = DEFAULT_TRASH_RETENTION_DAYS,
     ) -> Dict[str, Any]:
-        """Permanently delete expired trash folders (scoped to owner_id when provided)."""
+        """Permanently delete expired trash folders and all nested physical files."""
         expired_folders = self._folder_repo.list_expired(days=days, owner_id=owner_id)
-        folder_ids = [f.id for f in expired_folders]
-        docs = self._document_repo.list_in_folders(folder_ids, owner_id=owner_id)
+        all_folder_ids = set()
+        for folder in expired_folders:
+            subtree = self._collect_subtree_folders(folder.id, folder.owner_id)
+            all_folder_ids.update(f.id for f in subtree)
+            all_folder_ids.add(folder.id)
+
+        docs = self._document_repo.list_in_folders(list(all_folder_ids), owner_id=owner_id)
         file_paths = [doc.file_path for doc in docs if doc.file_path]
 
-        for folder in expired_folders:
+        # Delete only top-level expired folders (ORM cascade deletes nested children cleanly)
+        expired_id_set = {f.id for f in expired_folders}
+        roots = [f for f in expired_folders if f.parent_id not in expired_id_set]
+        for folder in roots:
             self._folder_repo.delete(folder, commit=False)
 
-        if expired_folders:
+        if roots:
             self._folder_repo.commit()
-            for path in file_paths:
+            for path in set(file_paths):
                 delete_file(path)
 
         return {

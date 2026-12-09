@@ -2,7 +2,7 @@
 
 from typing import List, Optional
 
-from sqlalchemy import and_
+from sqlalchemy import and_, desc
 from sqlalchemy.orm import Session
 
 from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP, TemplateCategory
@@ -49,7 +49,12 @@ class TemplateRepository(BaseRepository[Template], TemplateRepositoryInterface):
             query = query.filter(Template.category == _normalize_category(category))
         if owner_id is not None:
             query = query.filter(Template.owner_id == owner_id)
-        return query.offset(skip).limit(limit).all()
+        return (
+            query.order_by(desc(Template.updated_at), desc(Template.id))
+            .offset(skip)
+            .limit(limit)
+            .all()
+        )
 
     def update_owned(
         self, template_id: int, template_update: TemplateUpdate, owner_id: int

@@ -1,4 +1,4 @@
-"""Notification business logic with strict user ownership."""
+"""Notification business logic with strict user ownership, event verification, and type invariants."""
 
 from typing import Any, Dict, Optional, Tuple
 
@@ -11,6 +11,7 @@ from models.notification import (
     NotificationRespondStatus,
     NotificationType,
 )
+from repositories.interfaces.event_repository_interface import EventRepositoryInterface
 from repositories.interfaces.notification_repository_interface import (
     NotificationRepositoryInterface,
 )
@@ -28,11 +29,15 @@ from utils.datetime_utils import is_future, utc_now
 def _initial_statuses_for_type(
     notification_type: NotificationType,
 ) -> Tuple[
-    NotificationEventStatus,
+    Optional[NotificationEventStatus],
     Optional[NotificationRespondStatus],
     Optional[NotificationGeneralStatus],
 ]:
-    event_status = NotificationEventStatus.UNREAD
+    event_status = (
+        NotificationEventStatus.UNREAD
+        if notification_type == NotificationType.EVENT
+        else None
+    )
     respond_status = (
         NotificationRespondStatus.PENDING_RESPONSE
         if notification_type == NotificationType.RESPOND
@@ -47,8 +52,13 @@ def _initial_statuses_for_type(
 
 
 class NotificationService(NotificationServiceInterface):
-    def __init__(self, notification_repo: NotificationRepositoryInterface) -> None:
+    def __init__(
+        self,
+        notification_repo: NotificationRepositoryInterface,
+        event_repo: Optional[EventRepositoryInterface] = None,
+    ) -> None:
         self._notification_repo = notification_repo
+        self._event_repo = event_repo
 
     def _get_owned_notification(
         self, notification_id: int, user_id: int
@@ -64,10 +74,19 @@ class NotificationService(NotificationServiceInterface):
         *,
         target_user_id: Optional[int] = None,
     ) -> NotificationResponse:
-        """Create a notification for target_user_id (defaults to notification_data.user_id)."""
+        """Create a notification for target_user_id after validating event_id ownership."""
         user_id = (
             target_user_id if target_user_id is not None else notification_data.user_id
         )
+
+        if (
+            notification_data.notification_type == NotificationType.EVENT
+            and notification_data.event_id is not None
+            and self._event_repo is not None
+        ):
+            event = self._event_repo.get_by_id(notification_data.event_id)
+            ensure_owned_resource(event, user_id, resource_name="Event")
+
         event_status, respond_status, general_status = _initial_statuses_for_type(
             notification_data.notification_type
         )
@@ -86,7 +105,6 @@ class NotificationService(NotificationServiceInterface):
         skip: int = DEFAULT_SKIP,
         limit: int = DEFAULT_LIMIT,
     ) -> NotificationListResponse:
-        """List user notifications in reverse chronological order with pagination total."""
         notifications = self._notification_repo.list_by_user(
             user_id, skip=skip, limit=limit
         )
@@ -109,18 +127,32 @@ class NotificationService(NotificationServiceInterface):
         user_id: int,
     ) -> NotificationResponse:
         db_notification = self._get_owned_notification(notification_id, user_id)
+        ntype = db_notification.notification_type
 
-        if (
-            notification_update.scheduled_at is not None
-            and db_notification.notification_type == NotificationType.GENERAL
-            and not is_future(notification_update.scheduled_at)
-        ):
-            raise BadRequestError("scheduled_at must be in the future")
+        if notification_update.event_status is not None and ntype != NotificationType.EVENT:
+            raise BadRequestError("event_status can only be updated on EVENT notifications")
+        if notification_update.respond_status is not None and ntype != NotificationType.RESPOND:
+            raise BadRequestError("respond_status can only be updated on RESPOND notifications")
+        if notification_update.general_status is not None and ntype != NotificationType.GENERAL:
+            raise BadRequestError("general_status can only be updated on GENERAL notifications")
+        if notification_update.scheduled_at is not None:
+            if ntype != NotificationType.GENERAL:
+                raise BadRequestError("scheduled_at can only be set on GENERAL notifications")
+            if not is_future(notification_update.scheduled_at):
+                raise BadRequestError("scheduled_at must be in the future")
 
         updated = self._notification_repo.update_notification(
             db_notification, notification_update
         )
         return NotificationResponse.model_validate(updated)
+
+    def mark_all_read(self, user_id: int) -> Dict[str, Any]:
+        updated_count = self._notification_repo.mark_all_read(user_id)
+        return {
+            "message": f"Marked {updated_count} notifications as read",
+            "updated_count": updated_count,
+            "updated_at": utc_now().isoformat(),
+        }
 
     def delete_user_notification(
         self, notification_id: int, user_id: int

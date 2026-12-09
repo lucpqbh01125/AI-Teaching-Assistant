@@ -71,12 +71,23 @@ export function useSettings() {
   const loadUserData = (userData) => {
     if (!userData) return
     const savedMeta = ProfileMetaStorage.get(getUserStorageKey(userData))
+    const prefs = userData.preferences && typeof userData.preferences === 'object'
+      ? userData.preferences
+      : {}
     Object.assign(userProfile, {
       ...DEFAULT_META,
       ...savedMeta,
+      role: userData.role || savedMeta?.role || DEFAULT_META.role,
+      phone: userData.phone ?? savedMeta?.phone ?? '',
+      department: userData.department ?? savedMeta?.department ?? '',
+      institution: userData.institution ?? savedMeta?.institution ?? '',
+      bio: userData.bio ?? savedMeta?.bio ?? '',
+      desktopReminders: prefs.desktopReminders ?? savedMeta?.desktopReminders ?? true,
+      soundAlerts: prefs.soundAlerts ?? savedMeta?.soundAlerts ?? true,
+      weeklyDigest: prefs.weeklyDigest ?? savedMeta?.weeklyDigest ?? false,
       name: userData.name || '',
       email: userData.email || '',
-      language: getAppLocale(),
+      language: prefs.language || getAppLocale(),
     })
     Object.assign(originalProfile, { ...userProfile })
   }
@@ -126,9 +137,21 @@ export function useSettings() {
 
     isSaving.value = true
     try {
+      const preferences = {
+        desktopReminders: Boolean(userProfile.desktopReminders),
+        soundAlerts: Boolean(userProfile.soundAlerts),
+        weeklyDigest: Boolean(userProfile.weeklyDigest),
+        language: userProfile.language,
+      }
       const updatedUser = await authStore.updateUser({
         name: userProfile.name.trim(),
         email: userProfile.email.trim(),
+        role: userProfile.role,
+        phone: userProfile.phone.trim(),
+        department: userProfile.department.trim(),
+        institution: userProfile.institution.trim(),
+        bio: userProfile.bio.trim(),
+        preferences,
       })
 
       setAppLocale(userProfile.language)
@@ -139,9 +162,7 @@ export function useSettings() {
         department: userProfile.department.trim(),
         institution: userProfile.institution.trim(),
         bio: userProfile.bio.trim(),
-        desktopReminders: Boolean(userProfile.desktopReminders),
-        soundAlerts: Boolean(userProfile.soundAlerts),
-        weeklyDigest: Boolean(userProfile.weeklyDigest),
+        ...preferences,
       })
 
       loadUserData(updatedUser)

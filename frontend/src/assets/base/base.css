@@ -1,45 +1,65 @@
 @import './colors.css';
 
 /* ==========================================================================
-   GLOBAL ROOT REM SCALE: 1rem = 14px
-   This is the single root font-size definition in px across the application.
-   All other spacing, typography, layout, and component sizing use rem.
+   STANDARD 16PX ROOT REM SCALE (100% compatible with Vuetify 3 & Schedule-X)
    ========================================================================== */
 html {
-  font-size: 14px;
+  font-size: 16px;
 }
 
 *,
 *::before,
 *::after {
   box-sizing: border-box;
-  margin: 0;
 }
 
 body {
+  margin: 0;
   min-height: 100vh;
   color: var(--color-text);
-  background: var(--color-bg);
+  background-color: var(--color-bg);
   transition:
-    color 0.25s ease,
-    background-color 0.25s ease;
-  line-height: 1.6;
+    color 0.2s ease,
+    background-color 0.2s ease;
+  line-height: 1.55;
   font-family: var(--font-sans);
-  font-size: 1rem;
+  font-size: 0.9375rem;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Refined thin scrollbars aligned with the Slate palette */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-display);
+  color: var(--color-heading);
+  letter-spacing: -0.015em;
+}
+
+/* Keep Vuetify v-application transparent to our Warm Academic tokens */
+.v-application {
+  font-family: var(--font-sans);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Refined thin scrollbars aligned with Light & Dark Warm Stone tokens */
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-slate-300) transparent;
+  scrollbar-color: var(--color-border-strong) transparent;
 }
 
 *::-webkit-scrollbar {
-  width: 0.4286rem;
-  height: 0.4286rem;
+  width: 6px;
+  height: 6px;
 }
 
 *::-webkit-scrollbar-track {
@@ -47,10 +67,10 @@ body {
 }
 
 *::-webkit-scrollbar-thumb {
-  background-color: var(--color-slate-300);
-  border-radius: 71.3571rem;
+  background-color: var(--color-border-strong);
+  border-radius: 9999px;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background-color: var(--color-slate-400);
+  background-color: var(--color-text-muted);
 }

@@ -1,22 +1,13 @@
-"""Pydantic schemas for User and Authentication."""
+"""Pydantic schemas for User, Profile Preferences, and Authentication."""
 
-from typing import Optional
+from typing import Any, Dict, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
-
-
-def _validate_email_format(value: Optional[str]) -> Optional[str]:
-    if value is None:
-        return None
-    cleaned = value.strip().lower()
-    if "@" not in cleaned or "." not in cleaned.split("@")[-1]:
-        raise ValueError("Invalid email address format")
-    return cleaned
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class UserBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=64)
-    email: str = Field(..., min_length=3, max_length=120)
+    email: EmailStr
 
     @field_validator("name")
     @classmethod
@@ -28,8 +19,8 @@ class UserBase(BaseModel):
 
     @field_validator("email")
     @classmethod
-    def validate_email(cls, v: str) -> str:
-        return _validate_email_format(v) or ""
+    def normalize_email(cls, v: EmailStr) -> str:
+        return str(v).strip().lower()
 
 
 class UserCreate(UserBase):
@@ -38,7 +29,13 @@ class UserCreate(UserBase):
 
 class UserUpdate(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=64)
-    email: Optional[str] = Field(default=None, min_length=3, max_length=120)
+    email: Optional[EmailStr] = None
+    role: Optional[str] = Field(default=None, max_length=64)
+    phone: Optional[str] = Field(default=None, max_length=32)
+    department: Optional[str] = Field(default=None, max_length=128)
+    institution: Optional[str] = Field(default=None, max_length=128)
+    bio: Optional[str] = Field(default=None, max_length=1000)
+    preferences: Optional[Dict[str, Any]] = None
 
     @field_validator("name")
     @classmethod
@@ -52,16 +49,39 @@ class UserUpdate(BaseModel):
 
     @field_validator("email")
     @classmethod
-    def validate_email(cls, v: Optional[str]) -> Optional[str]:
-        return _validate_email_format(v)
+    def normalize_email(cls, v: Optional[EmailStr]) -> Optional[str]:
+        if v is None:
+            return None
+        return str(v).strip().lower()
 
 
 class UserRead(UserBase):
     id: int
+    is_admin: bool = False
+    role: Optional[str] = "Lecturer"
+    phone: Optional[str] = None
+    department: Optional[str] = None
+    institution: Optional[str] = None
+    bio: Optional[str] = None
+    preferences: Dict[str, Any] = Field(default_factory=dict)
 
     model_config = ConfigDict(from_attributes=True)
 
 
 class Token(BaseModel):
     access_token: str
+    refresh_token: Optional[str] = None
     token_type: str
+
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str = Field(..., min_length=10)
+
+
+class LogoutRequest(BaseModel):
+    refresh_token: Optional[str] = None
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+    new_password: str = Field(..., min_length=6, max_length=128)

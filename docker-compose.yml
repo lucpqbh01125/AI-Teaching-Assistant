@@ -4,10 +4,10 @@ services:
     container_name: ai_ta_mysql
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-testpass}
-      MYSQL_DATABASE: ${DB_NAME:-ai-teaching-assistant}
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-dev_local_password}
+      MYSQL_DATABASE: ${DB_NAME:-ai_teaching_assistant}
       MYSQL_USER: ${DB_USER:-ai_ta_user}
-      MYSQL_PASSWORD: ${DB_PASSWORD:-testpass}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-dev_local_password}
     ports:
       - "3307:3306"
     volumes:
@@ -47,15 +47,19 @@ services:
       redis:
         condition: service_healthy
     env_file:
-      - ./backend/.env.dev
+      - path: ./backend/.env.dev
+        required: false
+      - path: ./backend/.env
+        required: false
     environment:
+      - ENVIRONMENT=${ENVIRONMENT:-development}
       - PYTHONPATH=/app/app
       - UPLOAD_DIR=/app/uploads
       - DB_HOST=db
       - DB_PORT=3306
       - DB_USER=${DB_USER:-ai_ta_user}
-      - DB_PASSWORD=${DB_PASSWORD:-testpass}
-      - DB_NAME=${DB_NAME:-ai-teaching-assistant}
+      - DB_PASSWORD=${DB_PASSWORD:-dev_local_password}
+      - DB_NAME=${DB_NAME:-ai_teaching_assistant}
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - REDIS_PASSWORD=
@@ -63,7 +67,6 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - ./backend/app:/app/app
       - ./backend/uploads:/app/uploads
     networks:
       - ai_ta_network

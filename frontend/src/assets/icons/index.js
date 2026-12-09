@@ -1,12 +1,12 @@
 /**
- * Centralized Material Symbols icon registry (`material-symbols-outlined`).
- * Always import icon names from here or `@/constants` instead of hardcoding strings.
+ * Centralized icon registry rendered via crisp Lucide SVG icons in VIcon.vue.
  */
 export const APP_ICONS = Object.freeze({
   // Navigation & Shell
   HOME: 'home',
   DOCUMENTS: 'description',
   CALENDAR: 'calendar_month',
+  TEMPLATES: 'article',
   CHART: 'monitoring',
   TRASH: 'delete',
   HELP: 'help',
@@ -19,6 +19,8 @@ export const APP_ICONS = Object.freeze({
   CHEVRON_UP: 'expand_less',
   CHEVRON_DOWN: 'expand_more',
   TRANSLATE: 'translate',
+  SUN: 'light_mode',
+  MOON: 'dark_mode',
 
   // Notifications & Communication
   BELL: 'notifications',
@@ -50,6 +52,9 @@ export const APP_ICONS = Object.freeze({
   TRASH_BIN: 'delete_forever',
   SEARCH: 'search',
   INFO: 'info',
+  COPY: 'content_copy',
+  CHECK: 'check',
+  PROCESS: 'memory',
 
   // Calendar & Dashboard
   CLOCK: 'schedule',

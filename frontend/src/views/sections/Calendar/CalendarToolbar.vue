@@ -79,7 +79,7 @@ const { t } = useI18n()
 
 <style scoped>
 .calendar-toolbar {
-  background: var(--color-white);
+  background: var(--color-surface);
   border-bottom: 0.0714rem solid var(--color-slate-200);
   padding: 0.9286rem var(--page-pad-x, 1.5rem);
   display: flex;

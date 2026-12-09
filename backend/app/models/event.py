@@ -22,6 +22,7 @@ class Event(TimestampMixin, Base):
     location = Column(String(255), nullable=True)
     owner_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     event_type = Column(String(50), nullable=True, index=True, default=DEFAULT_EVENT_TYPE)
+    color = Column(String(32), nullable=True)
     reminder_minutes = Column(Integer, default=DEFAULT_REMINDER_MINUTES, nullable=False)
     is_all_day = Column(Boolean, default=False, nullable=False)
     reminded = Column(Boolean, default=False, nullable=False)

@@ -11,6 +11,7 @@ from .notification import (
     NotificationRespondStatus,
     NotificationType,
 )
+from .support_ticket import SupportTicket
 from .template import Template
 from .user import User
 
@@ -27,4 +28,5 @@ __all__ = [
     "NotificationEventStatus",
     "NotificationRespondStatus",
     "NotificationGeneralStatus",
+    "SupportTicket",
 ]

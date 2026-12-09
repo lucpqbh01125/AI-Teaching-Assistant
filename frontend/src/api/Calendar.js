@@ -36,4 +36,13 @@ export default {
       ...options,
     })
   },
+
+  checkOverlap(data, options = {}) {
+    return http({
+      url: API_ENDPOINTS.EVENTS.CHECK_OVERLAP,
+      method: 'POST',
+      data,
+      ...options,
+    })
+  },
 }

@@ -241,7 +241,7 @@ const {
 
 .topic-tag:hover,
 .topic-tag.is-active {
-  background-color: var(--color-white);
+  background-color: var(--color-surface);
   color: var(--color-primary-600);
 }
 
@@ -262,7 +262,7 @@ const {
     box-shadow 0.22s ease,
     border-color 0.22s ease;
   border: 0.0714rem solid var(--color-slate-200);
-  background: var(--color-white);
+  background: var(--color-surface);
   box-shadow: var(--shadow-xs);
   height: 100%;
 }

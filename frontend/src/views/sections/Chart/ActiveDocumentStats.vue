@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <section class="stats-panel">
     <div class="stats-header">
       <h3 class="stats-title">{{ t('chart.activeDocument') }}</h3>
@@ -107,7 +107,7 @@ const strokeDashoffset = computed(
 
 <style scoped>
 .stats-panel {
-  background: var(--color-white);
+  background: var(--color-surface);
   border-radius: var(--radius-lg, 1.1429rem);
   box-shadow: var(--shadow-xs);
   border: 0.0714rem solid var(--color-slate-200);

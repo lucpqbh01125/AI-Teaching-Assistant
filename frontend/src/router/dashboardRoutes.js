@@ -11,6 +11,18 @@ export const dashboardRoutes = [
     },
   },
   {
+    path: ROUTES.TEMPLATES,
+    name: ROUTE_NAMES.TEMPLATES,
+    component: () => import('@/views/pages/Templates/TemplatesPage.vue'),
+    meta: {
+      titleKey: 'routes.templates',
+      breadcrumb: [
+        { label: 'routes.dashboard', to: ROUTES.DASHBOARD, icon: APP_ICONS.HOME },
+        { label: 'routes.templates' },
+      ],
+    },
+  },
+  {
     path: ROUTES.CHART,
     name: ROUTE_NAMES.CHART,
     component: () => import('@/views/pages/Chart/ChartPage.vue'),

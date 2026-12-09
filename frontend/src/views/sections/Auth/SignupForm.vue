@@ -216,7 +216,7 @@ const handleRegister = async () => {
 
 <style scoped>
 .form-section {
-  background: var(--color-white);
+  background: var(--color-surface);
   width: 100%;
   flex: 1;
 }

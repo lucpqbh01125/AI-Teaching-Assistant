@@ -1,4 +1,4 @@
-"""Trash bulk operation routes."""
+"""Trash bulk operation and empty-trash routes."""
 
 from fastapi import APIRouter, Depends
 
@@ -18,3 +18,11 @@ def bulk_hard_delete_trash_items(
     current_user: User = Depends(get_current_user),
 ):
     return trash_service.bulk_hard_delete_trash_items(current_user.id, delete_request)
+
+
+@router.delete("/empty")
+def empty_trash(
+    trash_service: TrashServiceInterface = Depends(get_trash_service),
+    current_user: User = Depends(get_current_user),
+):
+    return trash_service.empty_trash(current_user.id)

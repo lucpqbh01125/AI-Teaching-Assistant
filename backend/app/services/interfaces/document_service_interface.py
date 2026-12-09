@@ -74,7 +74,9 @@ class DocumentServiceInterface(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def process_document(self, document_id: int, owner_id: int) -> Dict[str, Any]:
+    def process_document(
+        self, document_id: int, owner_id: int, *, run_sync: bool = True
+    ) -> Dict[str, Any]:
         raise NotImplementedError
 
     @abstractmethod

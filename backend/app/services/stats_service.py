@@ -1,4 +1,4 @@
-"""Dashboard statistics and time-series chart service."""
+"""Dashboard statistics and time-series chart service (locale-neutral labels + ACTIVITY support)."""
 
 from datetime import datetime, timedelta
 from typing import List, Tuple
@@ -32,22 +32,22 @@ from utils.datetime_utils import to_utc, utc_now
 def _build_time_buckets(
     period: StatsPeriod, now: datetime
 ) -> Tuple[List[str], List[Tuple[datetime, datetime]], datetime]:
-    """Generate period labels and (start, end) UTC windows cleanly without N+1 DB queries."""
+    """Generate locale-neutral period labels and (start, end) UTC windows cleanly."""
     if period == StatsPeriod.WEEK:
         periods_count = WEEKLY_STATS_PERIODS
         span_days = DAYS_PER_WEEK
-        label_prefix = "Tuần"
+        label_prefix = "W"
     else:
         periods_count = MONTHLY_STATS_PERIODS
         span_days = DAYS_PER_MONTH
-        label_prefix = "Tháng"
+        label_prefix = "M"
 
     labels: List[str] = []
     windows: List[Tuple[datetime, datetime]] = []
     for i in range(periods_count - 1, -1, -1):
         end_date = now - timedelta(days=i * span_days)
         start_date = end_date - timedelta(days=span_days)
-        labels.append(f"{label_prefix} {periods_count - i}")
+        labels.append(f"{label_prefix}{periods_count - i}")
         windows.append((start_date, end_date))
 
     earliest = windows[0][0]
@@ -96,6 +96,7 @@ class StatsService(StatsServiceInterface):
 
         return StatsResponse(
             documents=counts["documents"],
+            ready_documents=counts.get("ready_documents", 0),
             events=counts["events"],
             events_today=counts["events_today"],
             upcoming_events=counts["upcoming_events"],
@@ -160,7 +161,7 @@ class StatsService(StatsServiceInterface):
                 labels=event_stats.labels,
                 datasets=[
                     {
-                        "label": "Sự kiện",
+                        "label": "events",
                         "data": event_stats.data,
                         "backgroundColor": CHART_COLOR_PRIMARY_BG,
                         "borderColor": CHART_COLOR_PRIMARY_BORDER,
@@ -177,12 +178,37 @@ class StatsService(StatsServiceInterface):
                 labels=doc_stats.labels,
                 datasets=[
                     {
-                        "label": "Tài liệu",
+                        "label": "documents",
                         "data": doc_stats.data,
                         "backgroundColor": CHART_COLOR_SUCCESS_BG,
                         "borderColor": CHART_COLOR_SUCCESS_BORDER,
                         "borderWidth": 2,
                     }
+                ],
+                chart_type=chart_type.value,
+                period=period.value,
+            )
+
+        if chart_type == ChartType.ACTIVITY:
+            doc_stats = self.get_document_stats(owner_id, period)
+            event_stats = self.get_event_stats(owner_id, period)
+            return ChartDataResponse(
+                labels=doc_stats.labels,
+                datasets=[
+                    {
+                        "label": "documents",
+                        "data": doc_stats.data,
+                        "backgroundColor": CHART_COLOR_SUCCESS_BG,
+                        "borderColor": CHART_COLOR_SUCCESS_BORDER,
+                        "borderWidth": 2,
+                    },
+                    {
+                        "label": "events",
+                        "data": event_stats.data,
+                        "backgroundColor": CHART_COLOR_PRIMARY_BG,
+                        "borderColor": CHART_COLOR_PRIMARY_BORDER,
+                        "borderWidth": 2,
+                    },
                 ],
                 chart_type=chart_type.value,
                 period=period.value,

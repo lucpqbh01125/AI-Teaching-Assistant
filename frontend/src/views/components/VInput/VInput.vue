@@ -43,7 +43,8 @@
         class="ui-input__control"
         :class="{
           'has-left-icon': Boolean(icon && iconPosition === 'left'),
-          'has-right-action': hasRightAction,
+          'has-right-action': rightActionCount === 1,
+          'has-two-right-actions': rightActionCount >= 2,
         }"
         @input="onInput"
         @change="$emit('change', $event)"
@@ -52,27 +53,27 @@
         @keydown.enter="$emit('enter', $event)"
       />
 
-      <div v-if="hasRightAction" class="ui-input__actions">
+      <div v-if="rightActionCount > 0" class="ui-input__actions">
         <button
-          v-if="clearable && hasValue && !disabled && !readonly"
+          v-if="showClearBtn"
           type="button"
           class="ui-input__action-btn"
-          :aria-label="clearLabel"
+          :aria-label="resolvedClearLabel"
           @click="onClear"
         >
-          <VIcon :icon="APP_ICONS.CLOSE" size="1.0714rem" />
+          <VIcon :icon="APP_ICONS.CLOSE" size="0.95rem" />
         </button>
 
         <button
-          v-if="passwordToggle && type === 'password'"
+          v-if="showPasswordBtn"
           type="button"
           class="ui-input__action-btn"
-          :aria-label="showPassword ? hidePasswordLabel : showPasswordLabel"
+          :aria-label="showPassword ? resolvedHidePasswordLabel : resolvedShowPasswordLabel"
           @click="showPassword = !showPassword"
         >
           <VIcon
             :icon="showPassword ? APP_ICONS.VISIBILITY_OFF : APP_ICONS.VISIBILITY"
-            size="1.2143rem"
+            size="1.05rem"
           />
         </button>
 
@@ -87,15 +88,15 @@
     </div>
 
     <p v-if="error" class="ui-field__message ui-field__message--error">
-      <VIcon :icon="APP_ICONS.ALERT" size="0.9286rem" class="ui-field__message-icon" />
+      <VIcon :icon="APP_ICONS.ALERT" size="0.875rem" class="ui-field__message-icon" />
       <span>{{ error }}</span>
     </p>
     <p v-else-if="warningMessage" class="ui-field__message ui-field__message--warning">
-      <VIcon :icon="APP_ICONS.ALERT" size="0.9286rem" class="ui-field__message-icon" />
+      <VIcon :icon="APP_ICONS.ALERT" size="0.875rem" class="ui-field__message-icon" />
       <span>{{ warningMessage }}</span>
     </p>
     <p v-else-if="successMessage" class="ui-field__message ui-field__message--success">
-      <VIcon :icon="APP_ICONS.CHECK_CIRCLE" size="0.9286rem" class="ui-field__message-icon" />
+      <VIcon :icon="APP_ICONS.CHECK_CIRCLE" size="0.875rem" class="ui-field__message-icon" />
       <span>{{ successMessage }}</span>
     </p>
     <p v-else-if="hint" class="ui-field__hint">{{ hint }}</p>
@@ -104,145 +105,63 @@
 
 <script setup>
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { APP_ICONS } from '@/constants'
 import VIcon from '@/views/components/VIcon/VIcon.vue'
 
 let fieldCounter = 0
 
 const ICON_SIZE_MAP = Object.freeze({
-  xs: '1rem',
-  sm: '1.1429rem',
-  md: '1.2857rem',
-  lg: '1.4286rem',
+  xs: '0.875rem',
+  sm: '1rem',
+  md: '1.05rem',
+  lg: '1.15rem',
 })
 
 const props = defineProps({
-  modelValue: {
-    type: [String, Number],
-    default: '',
-  },
-  label: {
-    type: String,
-    default: '',
-  },
-  type: {
-    type: String,
-    default: 'text',
-  },
-  placeholder: {
-    type: String,
-    default: '',
-  },
-  icon: {
-    type: String,
-    default: '',
-  },
-  iconRight: {
-    type: String,
-    default: '',
-  },
+  modelValue: { type: [String, Number], default: '' },
+  label: { type: String, default: '' },
+  type: { type: String, default: 'text' },
+  placeholder: { type: String, default: '' },
+  icon: { type: String, default: '' },
+  iconRight: { type: String, default: '' },
   iconPosition: {
     type: String,
     default: 'left',
     validator: (v) => ['left', 'right'].includes(v),
   },
-  iconColor: {
-    type: String,
-    default: '',
-  },
+  iconColor: { type: String, default: '' },
   size: {
     type: String,
     default: 'md',
     validator: (v) => ['xs', 'sm', 'md', 'lg'].includes(v),
   },
-  clearable: {
-    type: Boolean,
-    default: false,
-  },
-  passwordToggle: {
-    type: Boolean,
-    default: false,
-  },
-  clearLabel: {
-    type: String,
-    default: 'Clear',
-  },
-  showPasswordLabel: {
-    type: String,
-    default: 'Show password',
-  },
-  hidePasswordLabel: {
-    type: String,
-    default: 'Hide password',
-  },
-  disabled: {
-    type: Boolean,
-    default: false,
-  },
-  readonly: {
-    type: Boolean,
-    default: false,
-  },
-  required: {
-    type: Boolean,
-    default: false,
-  },
-  invalid: {
-    type: Boolean,
-    default: false,
-  },
-  warning: {
-    type: Boolean,
-    default: false,
-  },
-  success: {
-    type: Boolean,
-    default: false,
-  },
-  error: {
-    type: String,
-    default: '',
-  },
-  warningMessage: {
-    type: String,
-    default: '',
-  },
-  successMessage: {
-    type: String,
-    default: '',
-  },
-  hint: {
-    type: String,
-    default: '',
-  },
-  autocomplete: {
-    type: String,
-    default: undefined,
-  },
-  maxlength: {
-    type: [String, Number],
-    default: null,
-  },
-  min: {
-    type: [String, Number],
-    default: undefined,
-  },
-  max: {
-    type: [String, Number],
-    default: undefined,
-  },
-  step: {
-    type: [String, Number],
-    default: undefined,
-  },
-  id: {
-    type: String,
-    default: '',
-  },
+  clearable: { type: Boolean, default: false },
+  passwordToggle: { type: Boolean, default: false },
+  clearLabel: { type: String, default: '' },
+  showPasswordLabel: { type: String, default: '' },
+  hidePasswordLabel: { type: String, default: '' },
+  disabled: { type: Boolean, default: false },
+  readonly: { type: Boolean, default: false },
+  required: { type: Boolean, default: false },
+  invalid: { type: Boolean, default: false },
+  warning: { type: Boolean, default: false },
+  success: { type: Boolean, default: false },
+  error: { type: String, default: '' },
+  warningMessage: { type: String, default: '' },
+  successMessage: { type: String, default: '' },
+  hint: { type: String, default: '' },
+  autocomplete: { type: String, default: undefined },
+  maxlength: { type: [String, Number], default: null },
+  min: { type: [String, Number], default: undefined },
+  max: { type: [String, Number], default: undefined },
+  step: { type: [String, Number], default: undefined },
+  id: { type: String, default: '' },
 })
 
 const emit = defineEmits(['update:modelValue', 'change', 'focus', 'blur', 'enter', 'clear'])
 
+const { t } = useI18n()
 const generatedId = `v-input-${++fieldCounter}`
 const inputId = computed(() => props.id || generatedId)
 const inputRef = ref(null)
@@ -256,6 +175,14 @@ const resolvedRightIcon = computed(() => {
   return ''
 })
 
+const resolvedClearLabel = computed(() => props.clearLabel || t('common.clear', 'Clear'))
+const resolvedShowPasswordLabel = computed(
+  () => props.showPasswordLabel || t('auth.showPassword', 'Show password')
+)
+const resolvedHidePasswordLabel = computed(
+  () => props.hidePasswordLabel || t('auth.hidePassword', 'Hide password')
+)
+
 const computedType = computed(() => {
   if (props.passwordToggle && props.type === 'password') {
     return showPassword.value ? 'text' : 'password'
@@ -266,12 +193,14 @@ const computedType = computed(() => {
 const hasValue = computed(
   () => props.modelValue !== '' && props.modelValue !== null && props.modelValue !== undefined
 )
-
-const hasRightAction = computed(
+const showClearBtn = computed(
+  () => props.clearable && hasValue.value && !props.disabled && !props.readonly
+)
+const showPasswordBtn = computed(() => props.passwordToggle && props.type === 'password')
+const rightActionCount = computed(
   () =>
-    (props.clearable && hasValue.value && !props.disabled && !props.readonly) ||
-    (props.passwordToggle && props.type === 'password') ||
-    Boolean(resolvedRightIcon.value)
+    (showClearBtn.value ? 1 : 0) +
+    (showPasswordBtn.value ? 1 : resolvedRightIcon.value ? 1 : 0)
 )
 
 const onInput = (event) => {
@@ -289,25 +218,21 @@ defineExpose({
 </script>
 
 <style scoped>
-/* ==========================================================================
-   VInput — Foxgo-inspired crisp 2px-border input with 12px radius,
-   brand hover/focus ring, and semantic error/warning/success surfaces.
-   ========================================================================== */
 .ui-field {
   display: flex;
   flex-direction: column;
-  gap: 0.4286rem;
+  gap: 0.375rem;
   width: 100%;
   min-width: 0;
 }
 
 .ui-field__label {
-  font-size: 0.8929rem;
+  font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--color-slate-700);
+  color: var(--color-text);
   display: inline-flex;
   align-items: center;
-  gap: 0.2143rem;
+  gap: 0.25rem;
 }
 
 .ui-field__required {
@@ -325,11 +250,11 @@ defineExpose({
 .ui-input__control {
   width: 100%;
   min-width: 0;
-  border: 0.1429rem solid var(--color-slate-200);
-  border-radius: var(--radius-md, 0.8571rem);
-  background-color: var(--color-white);
-  color: var(--color-slate-900);
-  caret-color: var(--color-primary-500);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  color: var(--color-heading);
+  caret-color: var(--color-primary-600);
   font-family: inherit;
   font-weight: 500;
   outline: none;
@@ -339,71 +264,68 @@ defineExpose({
     background-color 0.16s ease;
 }
 
-/* Sizes — exact Foxgo heights (xs: 32px, sm: 40px, md: 48px, lg: 56px) */
 .ui-field--xs .ui-input__control {
-  height: 2.2857rem;
-  padding: 0 0.8571rem;
-  font-size: 0.8571rem;
+  height: 1.875rem;
+  padding: 0 0.625rem;
+  font-size: 0.75rem;
 }
 
 .ui-field--sm .ui-input__control {
-  height: 2.8571rem;
-  padding: 0 1rem;
-  font-size: 0.9286rem;
+  height: 2.125rem;
+  padding: 0 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .ui-field--md .ui-input__control {
-  height: 3.4286rem;
-  padding: 0 1.0714rem;
-  font-size: 1rem;
+  height: 2.5rem;
+  padding: 0 0.875rem;
+  font-size: 0.875rem;
 }
 
 .ui-field--lg .ui-input__control {
-  height: 4rem;
-  padding: 0 1.1429rem;
-  font-size: 1.0714rem;
+  height: 2.875rem;
+  padding: 0 1rem;
+  font-size: 0.9375rem;
 }
 
 .ui-input__control.has-left-icon {
-  padding-left: 2.7143rem;
+  padding-left: 2.375rem;
 }
 
 .ui-field--xs .ui-input__control.has-left-icon {
-  padding-left: 2.2857rem;
+  padding-left: 2rem;
 }
 
 .ui-input__control.has-right-action {
-  padding-right: 2.7143rem;
+  padding-right: 2.375rem;
+}
+
+.ui-input__control.has-two-right-actions {
+  padding-right: 4.25rem;
 }
 
 .ui-input__control::placeholder {
-  color: var(--color-slate-400);
+  color: var(--color-text-placeholder);
   font-weight: 400;
 }
 
-/* Hover & Focus — Foxgo signature primary border + 3px soft focus ring */
 .ui-input__control:hover:not(:disabled):not(:focus) {
-  border-color: var(--color-primary-500);
+  border-color: var(--color-border-strong);
 }
 
 .ui-input__control:focus {
-  border-color: var(--color-primary-500);
-  box-shadow: 0 0 0 0.2143rem var(--color-primary-alpha-15);
+  border-color: var(--color-primary-600);
+  box-shadow: 0 0 0 3px var(--color-primary-alpha-15);
 }
 
-/* Semantic States — Error / Warning / Success (Foxgo tinted surface + 2px border) */
 .ui-field--error .ui-input__control {
   border-color: var(--color-danger-500);
   background-color: var(--color-danger-50);
-  color: var(--color-slate-900);
   caret-color: var(--color-danger-500);
-  box-shadow: none;
 }
 
-.ui-field--error .ui-input__control:hover,
 .ui-field--error .ui-input__control:focus {
-  border-color: var(--color-danger-500);
-  box-shadow: 0 0 0 0.2143rem var(--color-danger-alpha-15);
+  box-shadow: 0 0 0 3px var(--color-danger-alpha-15);
 }
 
 .ui-field--warning .ui-input__control {
@@ -411,109 +333,79 @@ defineExpose({
   background-color: var(--color-warning-50);
 }
 
-.ui-field--warning .ui-input__control:hover,
-.ui-field--warning .ui-input__control:focus {
-  border-color: var(--color-warning-500);
-  box-shadow: none;
-}
-
 .ui-field--success .ui-input__control {
   border-color: var(--color-success-500);
   background-color: var(--color-success-50);
 }
 
-.ui-field--success .ui-input__control:hover,
-.ui-field--success .ui-input__control:focus {
-  border-color: var(--color-success-500);
-  box-shadow: none;
-}
-
-/* Disabled — Foxgo crisp slate-100 surface + slate-200 2px border */
 .ui-field--disabled .ui-input__control {
-  background-color: var(--color-slate-100);
-  border-color: var(--color-slate-200);
-  color: var(--color-slate-400);
+  background-color: var(--color-surface-subtle);
+  border-color: var(--color-border);
+  color: var(--color-text-muted);
   cursor: not-allowed;
-  box-shadow: none;
 }
 
-.ui-field--disabled .ui-input__control::placeholder {
-  color: var(--color-slate-400);
-}
-
-/* Icons & Actions */
 .ui-input__icon {
-  color: var(--color-slate-500);
+  color: var(--color-text-muted);
   pointer-events: none;
   transition: color 0.16s ease;
-}
-
-.ui-field--disabled .ui-input__icon {
-  color: var(--color-slate-300);
 }
 
 .ui-input:focus-within .ui-input__icon--left {
   color: var(--color-primary-600);
 }
 
-.ui-field--error .ui-input:focus-within .ui-input__icon--left {
-  color: var(--color-danger-600);
-}
-
 .ui-input__icon--left {
   position: absolute;
-  left: 0.9286rem;
-}
-
-.ui-field--xs .ui-input__icon--left {
-  left: 0.7143rem;
+  left: 0.75rem;
 }
 
 .ui-input__actions {
   position: absolute;
-  right: 0.5714rem;
+  right: 0.5rem;
   display: inline-flex;
   align-items: center;
-  gap: 0.2143rem;
+  gap: 0.125rem;
 }
 
 .ui-input__action-btn {
-  width: 1.9286rem;
-  height: 1.9286rem;
-  border-radius: var(--radius-sm, 0.5714rem);
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-sm);
   border: none;
   background: transparent;
-  color: var(--color-slate-500);
+  color: var(--color-text-muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .ui-input__action-btn:hover {
-  background: var(--color-slate-100);
-  color: var(--color-slate-800);
+  background: var(--color-surface-subtle);
+  color: var(--color-heading);
 }
 
-/* Foxgo field-message styling */
 .ui-field__message {
   margin: 0;
   display: inline-flex;
   align-items: flex-start;
-  gap: 0.3571rem;
-  font-size: 0.8571rem;
+  gap: 0.3rem;
+  font-size: 0.75rem;
   font-weight: 500;
   line-height: 1.4;
 }
 
 .ui-field__message-icon {
   flex-shrink: 0;
-  margin-top: 0.1429rem;
+  margin-top: 0.1rem;
 }
 
 .ui-field__message--error {
-  color: var(--color-danger-700);
+  color: var(--color-danger-600);
 }
 
 .ui-field__message--warning {
@@ -526,8 +418,7 @@ defineExpose({
 
 .ui-field__hint {
   margin: 0;
-  font-size: 0.8214rem;
-  color: var(--color-slate-500);
-  line-height: 1.35;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
 }
 </style>

@@ -81,7 +81,7 @@ const updateField = (field, value) => {
 .contact-section {
   flex: 1;
   padding: var(--card-pad, 1.7143rem);
-  background-color: var(--color-white);
+  background-color: var(--color-surface);
   border-radius: var(--radius-lg, 1.1429rem);
   border: 0.0714rem solid var(--color-slate-200);
   box-shadow: var(--shadow-xs);

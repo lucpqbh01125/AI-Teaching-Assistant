@@ -1,10 +1,10 @@
-"""Calendar event business logic."""
+"""Calendar event business logic with safe UTC partial updates and overlap checks."""
 
-from datetime import datetime, time
+from datetime import datetime, time, timezone
 from typing import Any, Dict, List, Optional
 
 from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP
-from core.exceptions import ConflictError, ensure_owned_resource
+from core.exceptions import BadRequestError, ConflictError, ensure_owned_resource
 from models.event import Event
 from repositories.interfaces.event_repository_interface import EventRepositoryInterface
 from schemas.event import (
@@ -15,7 +15,7 @@ from schemas.event import (
     EventUpdate,
 )
 from services.interfaces.event_service_interface import EventServiceInterface
-from utils.datetime_utils import utc_now
+from utils.datetime_utils import to_utc, utc_now
 
 
 class EventService(EventServiceInterface):
@@ -35,9 +35,14 @@ class EventService(EventServiceInterface):
         event_type: Optional[str],
         exclude_event_id: Optional[int] = None,
     ) -> None:
+        start_utc = to_utc(start_time)
+        end_utc = to_utc(end_time)
+        if end_utc <= start_utc:
+            raise BadRequestError("End time must be after start time")
+
         overlap_check = EventOverlapCheck(
-            start_time=start_time,
-            end_time=end_time,
+            start_time=start_utc,
+            end_time=end_utc,
             event_type=event_type,
             exclude_event_id=exclude_event_id,
         )
@@ -45,7 +50,7 @@ class EventService(EventServiceInterface):
         if conflicts:
             first = conflicts[0]
             raise ConflictError(
-                f"Event of type '{event_type}' conflicts with '{first.title}' "
+                f"Event conflicts with '{first.title}' "
                 f"({first.start_time} to {first.end_time})"
             )
 
@@ -78,8 +83,8 @@ class EventService(EventServiceInterface):
 
     def list_today_events(self, owner_id: int) -> EventListResponse:
         today = utc_now().date()
-        start_of_day = datetime.combine(today, time.min)
-        end_of_day = datetime.combine(today, time.max)
+        start_of_day = datetime.combine(today, time.min, tzinfo=timezone.utc)
+        end_of_day = datetime.combine(today, time.max, tzinfo=timezone.utc)
         return self.list_events(
             owner_id=owner_id,
             skip=DEFAULT_SKIP,

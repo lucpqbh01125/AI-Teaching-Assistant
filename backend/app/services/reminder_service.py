@@ -1,4 +1,4 @@
-"""Unified event reminder and in-app notification delivery service."""
+"""Unified event reminder and in-app notification delivery service (UTC-normalized & idempotent)."""
 
 import logging
 from datetime import datetime, timedelta
@@ -14,7 +14,7 @@ from repositories.interfaces.user_repository_interface import UserRepositoryInte
 from schemas.notification import NotificationCreate
 from schemas.reminder import ReminderEventData, SendReminderItem
 from services.interfaces.reminder_service_interface import ReminderServiceInterface
-from utils.datetime_utils import local_now
+from utils.datetime_utils import to_utc, utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -24,8 +24,8 @@ def _parse_iso_datetime(raw: Optional[str]) -> Optional[datetime]:
         return None
     cleaned = raw.strip()
     if cleaned.endswith("Z"):
-        cleaned = cleaned[:-1]
-    return datetime.fromisoformat(cleaned)
+        cleaned = cleaned[:-1] + "+00:00"
+    return to_utc(datetime.fromisoformat(cleaned))
 
 
 class ReminderService(ReminderServiceInterface):
@@ -42,7 +42,7 @@ class ReminderService(ReminderServiceInterface):
     def process_event_reminder(
         self, event_data: ReminderEventData
     ) -> List[Dict[str, Any]]:
-        """Verify if an event is due for reminder and mark it as reminded."""
+        """Verify if an event is due for reminder in UTC and mark it as reminded."""
         start_str = event_data.start_time or event_data.Start
         try:
             start_time = _parse_iso_datetime(start_str)
@@ -61,19 +61,15 @@ class ReminderService(ReminderServiceInterface):
         if event is None or event.reminded:
             return [{"reminded": False}]
 
-        now_local = local_now().replace(tzinfo=None)
-        event_start_naive = (
-            event.start_time.replace(tzinfo=None)
-            if event.start_time.tzinfo
-            else event.start_time
-        )
-        reminder_time = event_start_naive - timedelta(minutes=event.reminder_minutes or 0)
+        now_utc = utc_now()
+        event_start_utc = to_utc(event.start_time)
+        reminder_time = event_start_utc - timedelta(minutes=event.reminder_minutes or 0)
 
-        if reminder_time > now_local:
+        if reminder_time > now_utc:
             return [{"reminded": False}]
-        if (now_local - reminder_time).total_seconds() / 3600 > REMINDER_LOOKAHEAD_HOURS:
+        if (now_utc - reminder_time).total_seconds() / 3600 > REMINDER_LOOKAHEAD_HOURS:
             return [{"reminded": False}]
-        if event_start_naive < now_local:
+        if event_start_utc < now_utc:
             return [{"reminded": False}]
 
         self._event_repo.mark_reminded(event)
@@ -83,10 +79,10 @@ class ReminderService(ReminderServiceInterface):
                 "reminded": True,
                 "event_id": event.id,
                 "title": event.title,
-                "start_time": event.start_time.isoformat(),
+                "start_time": event_start_utc.isoformat(),
                 "description": event.description,
-                "Start": event.start_time.isoformat(),
-                "End": event.end_time.isoformat() if event.end_time else None,
+                "Start": event_start_utc.isoformat(),
+                "End": to_utc(event.end_time).isoformat() if event.end_time else None,
                 "owner_id": str(event.owner_id),
                 "reminder_minutes": event.reminder_minutes,
                 "message": "Reminder processed successfully",
@@ -96,7 +92,7 @@ class ReminderService(ReminderServiceInterface):
     async def send_reminders(
         self, items: List[SendReminderItem]
     ) -> List[Dict[str, Any]]:
-        """Deliver reminders as in-app EVENT notifications for each target user."""
+        """Deliver reminders as in-app EVENT notifications for verified owned events."""
         results: List[Dict[str, Any]] = []
         for item in items:
             user = (
@@ -118,7 +114,12 @@ class ReminderService(ReminderServiceInterface):
 
             start_val = item.start_time or item.Start or ""
             event_id = item.event_id
-            if event_id is None and item.title:
+            if event_id is not None:
+                # Verify event exists and belongs to the target user
+                owned_event = self._event_repo.get_by_id(event_id)
+                if owned_event is None or owned_event.owner_id != user.id:
+                    event_id = None
+            elif item.title:
                 parsed_start = None
                 try:
                     parsed_start = _parse_iso_datetime(start_val)
@@ -133,9 +134,9 @@ class ReminderService(ReminderServiceInterface):
 
             delivered = False
             if event_id is not None:
-                message_body = f"Thời gian: {start_val}"
+                message_body = f"Time: {start_val}"
                 if item.description:
-                    message_body = f"{message_body}\nMô tả: {item.description}"
+                    message_body = f"{message_body}\n{item.description}"
                 notif_payload = NotificationCreate(
                     notification_type=NotificationType.EVENT,
                     title=item.title or "Event Reminder",

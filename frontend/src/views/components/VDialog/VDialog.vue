@@ -99,7 +99,7 @@ const close = () => {
 
 <style scoped>
 .ui-dialog-card {
-  background: var(--color-white);
+  background: var(--color-surface);
   border-radius: 1rem;
   border: 0.0714rem solid var(--color-slate-200);
   box-shadow:

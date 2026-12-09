@@ -16,7 +16,7 @@
       ]"
       @click="handleClick"
     >
-      <VIcon :icon="item.icon" size="1.5rem" class="sidebar__menu-icon" />
+      <VIcon :icon="item.icon" size="1.2rem" class="sidebar__menu-icon" />
       <span v-show="!isCollapsed" class="sidebar__menu-text">
         {{ itemLabel }}
       </span>
@@ -31,21 +31,19 @@ import { useRoute } from 'vue-router'
 import VIcon from '@/views/components/VIcon/VIcon.vue'
 
 const props = defineProps({
-  item: {
-    type: Object,
-    required: true,
-  },
-  isCollapsed: {
-    type: Boolean,
-    default: false,
-  },
+  item: { type: Object, required: true },
+  isCollapsed: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['menu-click'])
 const route = useRoute()
 const { t } = useI18n()
 
-const isActive = computed(() => Boolean(props.item.route) && route.path === props.item.route)
+const isActive = computed(() => {
+  if (!props.item.route) return false
+  return route.path === props.item.route || route.path.startsWith(`${props.item.route}/`)
+})
+
 const itemLabel = computed(() =>
   props.item.labelKey ? t(props.item.labelKey) : props.item.label || ''
 )
@@ -64,33 +62,36 @@ function handleClick() {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 0.8571rem;
-  padding: 0.7143rem 0.8571rem;
-  border-radius: 0.8571rem;
+  gap: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--radius-md);
   border: none;
   background: transparent;
-  color: var(--color-slate-600);
+  color: var(--color-text-secondary);
   text-decoration: none;
-  font-size: 1rem;
+  font-size: 0.875rem;
   font-weight: 500;
   cursor: pointer;
-  min-height: var(--target-size, 2.8571rem);
-  transition: background-color 0.15s ease, color 0.15s ease;
+  min-height: 2.5rem;
+  position: relative;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .sidebar__menu-link--collapsed {
   justify-content: center;
-  padding: 0.7143rem;
+  padding: 0.625rem;
 }
 
 .sidebar__menu-link:hover {
-  background-color: var(--color-slate-100);
-  color: var(--color-slate-800);
+  background-color: var(--color-surface-subtle);
+  color: var(--color-heading);
 }
 
 .sidebar__menu-link--active {
   background-color: var(--color-primary-50);
-  color: var(--color-primary-600);
+  color: var(--color-primary-700);
   font-weight: 600;
 }
 

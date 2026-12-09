@@ -1,5 +1,6 @@
-"""Reusable FastAPI dependencies: DB sessions, authentication, and pagination."""
+"""Reusable FastAPI dependencies: DB sessions, authentication, constant-time internal key, pagination."""
 
+import hmac
 import logging
 from dataclasses import dataclass
 from typing import Generator, Optional
@@ -33,8 +34,14 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
+def _is_valid_internal_key(provided: Optional[str]) -> bool:
+    if not settings.INTERNAL_API_KEY or not provided:
+        return False
+    return hmac.compare_digest(provided, settings.INTERNAL_API_KEY)
+
+
 def resolve_user_from_token(db: Session, token: str) -> Optional[User]:
-    """Decode a JWT access token and return the corresponding User, or None if invalid."""
+    """Decode a JWT access token and return the corresponding User, or None if invalid/revoked."""
     payload = decode_access_token(token)
     if payload is None or "sub" not in payload:
         return None
@@ -56,6 +63,22 @@ def get_current_user(
     return user
 
 
+def require_admin_user(current_user: User = Depends(get_current_user)) -> User:
+    """Require an authenticated admin user."""
+    if not getattr(current_user, "is_admin", False):
+        raise ForbiddenError("Administrator privileges are required")
+    return current_user
+
+
+def require_internal_api_key(
+    x_internal_api_key: Optional[str] = Header(default=None, alias="X-Internal-API-Key"),
+) -> bool:
+    """Protect strictly internal operational endpoints with constant-time key verification."""
+    if not _is_valid_internal_key(x_internal_api_key):
+        raise ForbiddenError("Valid X-Internal-API-Key is required")
+    return True
+
+
 def verify_internal_or_authenticated(
     x_internal_api_key: Optional[str] = Header(default=None, alias="X-Internal-API-Key"),
     authorization: Optional[str] = Header(default=None, alias="Authorization"),
@@ -63,10 +86,10 @@ def verify_internal_or_authenticated(
 ) -> Optional[User]:
     """
     Protect internal/bot endpoints:
-    - Accepts valid X-Internal-API-Key when INTERNAL_API_KEY is configured.
-    - Otherwise requires a valid Bearer JWT user token.
+    - Returns None when called with a valid X-Internal-API-Key (full internal scope).
+    - Returns the authenticated User when called with a valid Bearer JWT (self-only scope).
     """
-    if settings.INTERNAL_API_KEY and x_internal_api_key == settings.INTERNAL_API_KEY:
+    if _is_valid_internal_key(x_internal_api_key):
         return None
 
     if authorization and authorization.startswith("Bearer "):

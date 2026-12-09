@@ -1,98 +1,58 @@
-# BTEC AI Teaching Assistant - Backend
+# AI Teaching Assistant — Backend (FastAPI)
 
-Backend API sử dụng **FastAPI** (Python) và MySQL.
+## Kiến trúc mã nguồn
 
-## Cấu trúc thư mục
-
-```
+```text
 backend/
-├── app/                    # Thư mục chứa toàn bộ source code
-│   ├── main.py            # File chính chứa FastAPI application (DUY NHẤT)
-│   ├── core/              # Cấu hình, security, middleware
-│   ├── crud/              # Database operations
-│   ├── database/          # Database connection và session
-│   ├── dependencies/      # FastAPI dependencies
-│   ├── models/            # SQLAlchemy models
-│   ├── routes/            # API endpoints
-│   ├── schemas/           # Pydantic schemas
-│   ├── services/          # Business logic
-│   ├── utils/             # Utility functions
-│   └── cache/             # Redis cache client
-├── requirements.txt       # Python dependencies
-├── Dockerfile            # Docker image configuration
-├── docker-compose.yml    # Base docker compose
-├── docker-compose.dev.yml # Development overrides
-├── docker-compose.prod.yml # Production overrides
-├── .env.dev              # Development environment variables
-├── .env.prod             # Production environment variables
-└── run-dev.sh            # Development startup script
+├── alembic/                 # Database migrations (Alembic)
+├── alembic.ini
+├── app/
+│   ├── main.py              # FastAPI app, lifespan (DB/Redis/APScheduler/HTTPX), CORS, routers
+│   ├── cache/               # Redis client (lazy reconnect) & bounded fallback cache
+│   ├── core/                # Config, constants, security (JWT/refresh/denylist), exceptions, scheduler
+│   ├── database/            # SQLAlchemy engine & session factory
+│   ├── dependencies/        # Auth deps (get_current_user, internal key) & service DI
+│   ├── models/              # SQLAlchemy ORM models (UTC timestamps, owner_id isolation)
+│   ├── repositories/        # Data access layer + abstract interfaces
+│   ├── routes/              # API routers (auth, documents, folders, trash, calendar, templates, notifications, stats, chatbot, support, reminder, info)
+│   ├── schemas/             # Pydantic v2 request/response schemas
+│   ├── services/            # Business logic, LLMProvider (Gemini/OpenAI/Ollama), document text extractor
+│   └── utils/               # Safe file handling (MIME/magic-byte check, streaming size limit, relative paths), time utils
+├── tests/                   # Unit, Integration & Security/IDOR tests (pytest)
+├── uploads/                 # Thư mục lưu tệp tải lên (ignored by git)
+├── .env.example
+├── Dockerfile
+└── requirements.txt
 ```
 
-## Quan trọng: Chỉ có 1 file main.py
+## Cài đặt & Chạy Local
 
-- **File main duy nhất**: `backend/app/main.py`
-- **Không có file main.py nào khác** ở ngoài thư mục app
-- Cấu trúc này đảm bảo:
-  - Tránh nhầm lẫn trong deployment
-  - Dễ dàng maintain và debug
-  - Phù hợp với Docker container structure
-
-## Tự động tạo bảng Database
-
-- **Startup Event**: Ứng dụng tự động tạo bảng database khi khởi động
-- **Hoạt động ở mọi môi trường**: Development, Production, Docker
-- **Không cần script riêng**: Không cần chạy migration manual
-- **Log rõ ràng**: Hiển thị thông báo tạo bảng thành công/thất bại
-
-## Deployment
-
-### Development
 ```bash
 cd backend
-./run-dev.sh
+cp .env.example .env
+python -m venv .venv
+# Windows: .venv\Scripts\activate | Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+
+# Khởi tạo / cập nhật schema DB
+alembic upgrade head
+
+# Chạy dev server (hot reload)
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-### Production
+## Chạy Kiểm thử (pytest)
+
 ```bash
 cd backend
-docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+pytest -v
 ```
 
-### Docker Build
-```bash
-cd backend
-docker-compose build
-```
+Bộ kiểm thử chạy độc lập với SQLite in-memory và mocked LLMProvider, không yêu cầu MySQL/Redis chạy trước.
 
-## Cấu hình Docker
+## Biến môi trường quan trọng
 
-- **Dockerfile**: Copy code vào `/app/app` và set working directory
-- **PYTHONPATH**: Được set thành `/app/app` để import modules đúng cách
-- **CMD**: `uvicorn main:app --host 0.0.0.0 --port 8000`
-
-## Environment Variables
-
-Tạo file `.env` từ template tương ứng:
-- Development: Copy từ `.env.dev`
-- Production: Copy từ `.env.prod`
-
-## API Documentation
-
-Khi server chạy, truy cập:
-- API Docs: `http://localhost:8000/docs`
-- ReDoc: `http://localhost:8000/redoc`
-- Health Check: `http://localhost:8000/`
-
-## Troubleshooting
-
-### Lỗi import modules
-- Kiểm tra PYTHONPATH đã được set đúng `/app/app`
-- Đảm bảo working directory trong container là `/app/app`
-
-### Lỗi database connection
-- Kiểm tra file `.env` có đúng database credentials
-- Đảm bảo database server đã chạy và accessible
-
-### Container không start
-- Kiểm tra logs: `docker-compose logs api`
-- Rebuild image: `docker-compose build --no-cache`
+Xem đầy đủ tại [`.env.example`](./.env.example). Đặc biệt lưu ý khi deploy production:
+- Đặt `ENVIRONMENT=production`.
+- Bắt buộc đặt `SECRET_KEY` (>= 32 ký tự ngẫu nhiên) và `INTERNAL_API_KEY` mạnh; ứng dụng sẽ từ chối khởi động nếu để giá trị mặc định.
+- Cấu hình `GEMINI_API_KEY` hoặc `OPENAI_API_KEY` (+ `OPENAI_BASE_URL` nếu dùng Ollama/LM Studio) để kích hoạt AI Chatbot thật.

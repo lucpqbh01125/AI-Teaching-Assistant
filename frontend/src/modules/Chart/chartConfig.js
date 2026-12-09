@@ -32,6 +32,16 @@ function safePercentage(value, total) {
   return Math.round((value / total) * 100)
 }
 
+function parseLocalIsoDate(label) {
+  if (typeof label === 'string') {
+    const match = label.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+    if (match) {
+      return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+    }
+  }
+  return new Date(label)
+}
+
 export const eventsChartOptions = {
   responsive: true,
   maintainAspectRatio: false,
@@ -75,7 +85,7 @@ export const eventsChartOptions = {
       borderWidth: 1,
       callbacks: {
         title(context) {
-          const date = new Date(context[0].label)
+          const date = parseLocalIsoDate(context[0].label)
           if (Number.isNaN(date.getTime())) return context[0].label
           return date.toLocaleDateString(getAppIntlLocale(), {
             weekday: 'long',
@@ -100,7 +110,7 @@ export const eventsChartOptions = {
         color: CHART_COLORS.tickText,
         callback(value) {
           const rawLabel = this.getLabelForValue(value)
-          const date = new Date(rawLabel)
+          const date = parseLocalIsoDate(rawLabel)
           if (Number.isNaN(date.getTime())) return rawLabel
           const dayLabel = translate(`dashboard.uploadChart.days.${DAY_KEYS[date.getDay()]}`)
           return `${dayLabel} ${date.getDate()}`

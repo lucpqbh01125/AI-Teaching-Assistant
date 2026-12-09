@@ -145,11 +145,35 @@ export function useDocumentActions({
           detail: { id: doc.id, name: doc.original_name },
         })
       )
+      await refreshCurrentFolder()
     } catch (error) {
       if (!isCanceledError(error)) {
         logger.error('useDocumentActions', 'Delete failed', error)
         ToastService.error(
           extractApiErrorMessage(error, translate('documents.messages.deleteFailed'))
+        )
+      }
+    } finally {
+      processing.value = false
+    }
+  }
+
+  const handleProcess = async (doc) => {
+    if (!doc?.id) return
+    processing.value = true
+    try {
+      const res = await DocumentApi.process(doc.id, { silentError: true })
+      if (res?.status === 'failed') {
+        ToastService.error(res?.message || translate('documents.messages.processFailed'))
+      } else {
+        ToastService.success(translate('documents.messages.processSuccess'))
+      }
+      await refreshCurrentFolder()
+    } catch (error) {
+      if (!isCanceledError(error)) {
+        logger.error('useDocumentActions', 'Process failed', error)
+        ToastService.error(
+          extractApiErrorMessage(error, translate('documents.messages.processFailed'))
         )
       }
     } finally {
@@ -164,5 +188,6 @@ export function useDocumentActions({
     handleDownload,
     handleView,
     handleDelete,
+    handleProcess,
   }
 }

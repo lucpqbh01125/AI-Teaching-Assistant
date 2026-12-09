@@ -27,4 +27,20 @@ export default {
       ...options,
     })
   },
+
+  markAllRead(options = {}) {
+    return http({
+      url: API_ENDPOINTS.NOTIFICATIONS.MARK_ALL_READ,
+      method: 'POST',
+      ...options,
+    })
+  },
+
+  delete(id, options = {}) {
+    return http({
+      url: API_ENDPOINTS.NOTIFICATIONS.BY_ID(id),
+      method: 'DELETE',
+      ...options,
+    })
+  },
 }

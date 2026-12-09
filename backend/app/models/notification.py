@@ -1,4 +1,4 @@
-"""Notification ORM model and type/status enums."""
+"""Notification ORM model and type/status enums using lowercase values."""
 
 import enum
 
@@ -7,6 +7,10 @@ from sqlalchemy.orm import relationship
 
 from database.session import Base
 from models.mixins import TimestampMixin
+
+
+def _enum_values(enum_cls):
+    return [member.value for member in enum_cls]
 
 
 class NotificationType(str, enum.Enum):
@@ -38,12 +42,28 @@ class Notification(TimestampMixin, Base):
     )
 
     id = Column(Integer, primary_key=True, index=True)
-    notification_type = Column(Enum(NotificationType), nullable=False, index=True)
+    notification_type = Column(
+        Enum(NotificationType, values_callable=_enum_values, native_enum=False, length=32),
+        nullable=False,
+        index=True,
+    )
     title = Column(String(255), nullable=False, index=True)
     message = Column(Text, nullable=False)
-    event_status = Column(Enum(NotificationEventStatus), nullable=True, index=True)
-    respond_status = Column(Enum(NotificationRespondStatus), nullable=True, index=True)
-    general_status = Column(Enum(NotificationGeneralStatus), nullable=True, index=True)
+    event_status = Column(
+        Enum(NotificationEventStatus, values_callable=_enum_values, native_enum=False, length=32),
+        nullable=True,
+        index=True,
+    )
+    respond_status = Column(
+        Enum(NotificationRespondStatus, values_callable=_enum_values, native_enum=False, length=32),
+        nullable=True,
+        index=True,
+    )
+    general_status = Column(
+        Enum(NotificationGeneralStatus, values_callable=_enum_values, native_enum=False, length=32),
+        nullable=True,
+        index=True,
+    )
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     event_id = Column(Integer, ForeignKey("events.id"), nullable=True, default=None, index=True)
     scheduled_at = Column(DateTime(timezone=True), nullable=True, default=None)

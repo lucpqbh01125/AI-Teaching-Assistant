@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict
 
 class StatsResponse(BaseModel):
     documents: int
+    ready_documents: int = 0
     events: int
     events_today: int
     upcoming_events: int

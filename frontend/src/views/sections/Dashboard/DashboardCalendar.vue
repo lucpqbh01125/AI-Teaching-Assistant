@@ -12,7 +12,7 @@
         <button
           type="button"
           class="calendar-nav__btn"
-          :aria-label="t('common.cancel')"
+          :aria-label="t('calendar.previousMonth', 'Previous month')"
           @click="$emit('previous-month')"
         >
           <VIcon :icon="APP_ICONS.CHEVRON_LEFT" size="1.2857rem" />
@@ -21,7 +21,7 @@
         <button
           type="button"
           class="calendar-nav__btn"
-          :aria-label="t('common.confirm')"
+          :aria-label="t('calendar.nextMonth', 'Next month')"
           @click="$emit('next-month')"
         >
           <VIcon :icon="APP_ICONS.CHEVRON_RIGHT" size="1.2857rem" />
@@ -161,7 +161,7 @@ const activeEventsHeading = computed(() =>
 
 <style scoped>
 .calendar-section {
-  background: var(--color-white);
+  background: var(--color-surface);
   border-radius: var(--radius-lg, 1.1429rem);
   padding: var(--card-pad, 1.4286rem);
   border: 0.0714rem solid var(--color-slate-200);
@@ -213,7 +213,7 @@ const activeEventsHeading = computed(() =>
   height: 2rem;
   border-radius: 50%;
   border: 0.0714rem solid var(--color-slate-200);
-  background: var(--color-white);
+  background: var(--color-surface);
   color: var(--color-slate-600);
   display: inline-flex;
   align-items: center;

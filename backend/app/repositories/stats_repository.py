@@ -1,14 +1,20 @@
-"""SQLAlchemy implementation of StatsRepositoryInterface."""
+"""SQLAlchemy implementation of StatsRepositoryInterface with accurate unread counting."""
 
 from datetime import datetime
 from typing import Dict, List, Tuple
 
-from sqlalchemy import and_, case, func
+from sqlalchemy import and_, case, func, or_
 from sqlalchemy.orm import Session
 
-from models.document import Document
+from models.document import Document, DocumentStatus
 from models.event import Event
-from models.notification import Notification, NotificationEventStatus
+from models.notification import (
+    Notification,
+    NotificationEventStatus,
+    NotificationGeneralStatus,
+    NotificationRespondStatus,
+    NotificationType,
+)
 from repositories.interfaces.stats_repository_interface import StatsRepositoryInterface
 
 
@@ -47,6 +53,12 @@ class StatsRepository(StatsRepositoryInterface):
                     ),
                     0,
                 ),
+                func.coalesce(
+                    func.sum(
+                        case((Document.status == DocumentStatus.READY.value, 1), else_=0)
+                    ),
+                    0,
+                ),
             )
             .filter(Document.owner_id == owner_id, Document.is_deleted.is_(False))
             .one()
@@ -76,16 +88,28 @@ class StatsRepository(StatsRepositoryInterface):
             .one()
         )
 
+        unread_condition = or_(
+            and_(
+                Notification.notification_type == NotificationType.EVENT,
+                Notification.event_status == NotificationEventStatus.UNREAD,
+            ),
+            and_(
+                Notification.notification_type == NotificationType.RESPOND,
+                Notification.respond_status == NotificationRespondStatus.PENDING_RESPONSE,
+            ),
+            and_(
+                Notification.notification_type == NotificationType.GENERAL,
+                Notification.general_status.in_(
+                    [NotificationGeneralStatus.PENDING, NotificationGeneralStatus.SENT]
+                ),
+            ),
+        )
+
         notif_row = (
             self.db.query(
                 func.count(Notification.id),
                 func.coalesce(
-                    func.sum(
-                        case(
-                            (Notification.event_status == NotificationEventStatus.UNREAD, 1),
-                            else_=0,
-                        )
-                    ),
+                    func.sum(case((unread_condition, 1), else_=0)),
                     0,
                 ),
             )
@@ -97,6 +121,7 @@ class StatsRepository(StatsRepositoryInterface):
             "documents": int(doc_row[0] or 0),
             "documents_this_week": int(doc_row[1] or 0),
             "documents_last_week": int(doc_row[2] or 0),
+            "ready_documents": int(doc_row[3] or 0),
             "events": int(event_row[0] or 0),
             "events_today": int(event_row[1] or 0),
             "upcoming_events": int(event_row[2] or 0),

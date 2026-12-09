@@ -1,19 +1,24 @@
 import 'vuetify/styles'
 import { createVuetify } from 'vuetify'
-import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 import { mdi } from 'vuetify/iconsets/mdi'
-import { VUETIFY_THEME_COLORS } from '@/assets/base/colors'
+import { VUETIFY_DARK_THEME_COLORS, VUETIFY_THEME_COLORS } from '@/assets/base/colors'
+
+const savedTheme =
+  typeof window !== 'undefined' && window.localStorage.getItem('app_theme') === 'dark'
+    ? 'dark'
+    : 'light'
 
 export const vuetify = createVuetify({
-  components,
-  directives,
   theme: {
-    defaultTheme: 'light',
+    defaultTheme: savedTheme,
     themes: {
       light: {
         dark: false,
         colors: VUETIFY_THEME_COLORS,
+      },
+      dark: {
+        dark: true,
+        colors: VUETIFY_DARK_THEME_COLORS,
       },
     },
   },

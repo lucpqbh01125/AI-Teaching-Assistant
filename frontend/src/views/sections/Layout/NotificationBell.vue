@@ -1,5 +1,5 @@
 <template>
-  <v-menu v-model="menu" location="bottom end" offset-y :close-on-content-click="false">
+  <v-menu v-model="menu" location="bottom end" :offset="8" :close-on-content-click="false">
     <template #activator="{ props }">
       <v-btn
         icon
@@ -13,7 +13,6 @@
           :content="badgeContent"
           :model-value="unreadCount > 0"
           color="error"
-          overlap
           location="top end"
           class="notif-bell-badge"
         >
@@ -27,9 +26,18 @@
     </template>
 
     <v-card class="notif-menu-card">
-      <v-card-title class="d-flex align-center">
+      <v-card-title class="d-flex align-center ga-2">
         <span>{{ t('notifications.title') }}</span>
         <v-spacer />
+        <v-btn
+          v-if="unreadCount > 0"
+          variant="text"
+          size="x-small"
+          color="primary"
+          @click="handleMarkAllRead"
+        >
+          {{ t('notifications.markAllRead', 'Mark all read') }}
+        </v-btn>
         <v-chip
           v-if="unreadCount > 0"
           size="x-small"
@@ -101,6 +109,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { APP_ICONS, BASE_COLORS } from '@/constants'
 import { useNotifications } from '@/modules/Notification'
+import { useNotificationStore } from '@/stores'
 import {
   getNotificationColor,
   getNotificationIcon,
@@ -109,7 +118,10 @@ import VIcon from '@/views/components/VIcon/VIcon.vue'
 import VNoData from '@/views/components/VNoData/VNoData.vue'
 
 const { t } = useI18n()
+const notificationStore = useNotificationStore()
 const menu = ref(false)
+
+const handleMarkAllRead = () => notificationStore.markAllAsRead()
 
 const {
   notifications,

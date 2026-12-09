@@ -1,7 +1,8 @@
 <template>
   <section class="files-container">
+    <VLoadingState v-if="loading && items.length === 0" :message="t('common.loading')" />
     <VNoData
-      v-if="!loading && items.length === 0"
+      v-else-if="!loading && items.length === 0"
       :variant="hasSearch ? 'search' : 'documents'"
       :action-label="hasSearch ? t('documents.clearFilter') : t('dashboard.heroQuickUpload')"
       :action-icon="hasSearch ? APP_ICONS.CLOSE : APP_ICONS.CLOUD_UPLOAD"
@@ -41,18 +42,29 @@
             <button
               type="button"
               class="card-action-btn card-action-btn--primary"
-              :title="t('documents.table.options')"
+              :title="t('documents.processAi', 'Process with AI')"
+              :aria-label="t('documents.processAi', 'Process with AI')"
+              @click="$emit('process-file', item)"
+            >
+              <VIcon :icon="APP_ICONS.PROCESS" size="1rem" />
+            </button>
+            <button
+              type="button"
+              class="card-action-btn card-action-btn--primary"
+              :title="t('common.download', 'Download')"
+              :aria-label="t('common.download', 'Download')"
               @click="$emit('download-file', item)"
             >
-              <VIcon :icon="APP_ICONS.DOWNLOAD" size="1.1429rem" />
+              <VIcon :icon="APP_ICONS.DOWNLOAD" size="1rem" />
             </button>
             <button
               type="button"
               class="card-action-btn card-action-btn--danger"
               :title="t('common.delete')"
+              :aria-label="t('common.delete')"
               @click="$emit('delete-file', item)"
             >
-              <VIcon :icon="APP_ICONS.DELETE" size="1.1429rem" />
+              <VIcon :icon="APP_ICONS.DELETE" size="1rem" />
             </button>
           </template>
           <template v-else>
@@ -117,22 +129,39 @@
                 <button
                   type="button"
                   class="table-action-btn"
+                  :title="t('documents.processAi', 'Process with AI')"
+                  :aria-label="t('documents.processAi', 'Process with AI')"
+                  @click="$emit('process-file', item)"
+                >
+                  <VIcon
+                    :icon="APP_ICONS.PROCESS"
+                    size="1.1rem"
+                    :color="BASE_COLORS.accent600"
+                  />
+                </button>
+                <button
+                  type="button"
+                  class="table-action-btn"
+                  :title="t('common.download', 'Download')"
+                  :aria-label="t('common.download', 'Download')"
                   @click="$emit('download-file', item)"
                 >
                   <VIcon
                     :icon="APP_ICONS.DOWNLOAD"
-                    size="1.2857rem"
+                    size="1.1rem"
                     :color="BASE_COLORS.primary"
                   />
                 </button>
                 <button
                   type="button"
                   class="table-action-btn"
+                  :title="t('common.delete')"
+                  :aria-label="t('common.delete')"
                   @click="$emit('delete-file', item)"
                 >
                   <VIcon
                     :icon="APP_ICONS.DELETE"
-                    size="1.2857rem"
+                    size="1.1rem"
                     :color="BASE_COLORS.danger"
                   />
                 </button>
@@ -177,6 +206,7 @@ import { APP_ICONS, BASE_COLORS } from '@/constants'
 import { resolveItemBadgeClass } from '@/modules/Documents/documentMapper'
 import { getFileType } from '@/utils/file'
 import VIcon from '@/views/components/VIcon/VIcon.vue'
+import VLoadingState from '@/views/components/VLoadingState/VLoadingState.vue'
 import VNoData from '@/views/components/VNoData/VNoData.vue'
 
 const props = defineProps({
@@ -192,6 +222,7 @@ defineEmits([
   'open-folder',
   'view-file',
   'download-file',
+  'process-file',
   'delete-file',
   'upload-folder',
   'delete-folder',
@@ -219,11 +250,11 @@ const getItemBadgeClass = (item) => resolveItemBadgeClass(item)
 
 <style scoped>
 .files-container {
-  background-color: var(--color-white);
-  border-radius: var(--radius-lg, 1.1429rem);
-  border: 0.0714rem solid var(--color-slate-200);
+  background-color: var(--color-surface);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
   box-shadow: var(--shadow-xs);
-  padding: var(--card-pad, 1.2857rem);
+  padding: var(--card-pad, 1.25rem);
 }
 
 .files-table {
@@ -352,9 +383,9 @@ const getItemBadgeClass = (item) => resolveItemBadgeClass(item)
 }
 
 .file-card:hover {
-  transform: translateY(-0.1429rem);
+  transform: translateY(-2px);
   border-color: var(--color-primary-300);
-  background: var(--color-white);
+  background: var(--color-surface);
   box-shadow: var(--shadow-sm);
 }
 
@@ -448,11 +479,11 @@ const getItemBadgeClass = (item) => resolveItemBadgeClass(item)
 }
 
 .card-action-btn {
-  width: 2.2857rem;
-  height: 2.2857rem;
-  border-radius: var(--radius-sm, 0.5rem);
-  border: 0.0714rem solid var(--color-slate-200);
-  background: var(--color-white);
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
   display: inline-flex;
   align-items: center;
   justify-content: center;

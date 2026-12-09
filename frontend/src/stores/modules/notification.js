@@ -131,6 +131,35 @@ export const useNotificationStore = defineStore('notification', () => {
     modal.notification = null
   }
 
+  async function markAllAsRead() {
+    try {
+      await NotificationApi.markAllRead({ silentError: true })
+      notifications.value.forEach((item) => {
+        item.isRead = true
+      })
+      unreadCount.value = 0
+    } catch (error) {
+      if (!isCanceledError(error)) {
+        logger.error('notificationStore', 'Failed to mark all notifications as read', error)
+      }
+    }
+  }
+
+  async function deleteNotification(id) {
+    try {
+      await NotificationApi.delete(id, { silentError: true })
+      const target = notifications.value.find((n) => n.id === id)
+      notifications.value = notifications.value.filter((n) => n.id !== id)
+      if (target && !target.isRead) {
+        unreadCount.value = Math.max(0, unreadCount.value - 1)
+      }
+    } catch (error) {
+      if (!isCanceledError(error)) {
+        logger.error('notificationStore', 'Failed to delete notification', error)
+      }
+    }
+  }
+
   function reset() {
     notificationList.reset()
     unreadCount.value = 0
@@ -151,6 +180,8 @@ export const useNotificationStore = defineStore('notification', () => {
     fetchInitial,
     loadMore,
     markAsRead,
+    markAllAsRead,
+    deleteNotification,
     handleClick,
     openModal,
     closeModal,

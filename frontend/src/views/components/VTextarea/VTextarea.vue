@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div
     class="ui-field"
     :class="{
@@ -164,7 +164,7 @@ defineExpose({
   padding: 0.75rem 1rem;
   border: 0.1429rem solid var(--color-slate-200);
   border-radius: var(--radius-md, 0.8571rem);
-  background: var(--color-white);
+  background: var(--color-surface);
   color: var(--color-slate-900);
   caret-color: var(--color-primary-500);
   font-family: inherit;

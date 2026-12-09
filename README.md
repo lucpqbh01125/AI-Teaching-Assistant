@@ -1,174 +1,132 @@
-# BTEC AI Teaching Assistant
+# AI Teaching Assistant
 
-> **Monorepo for Backend (FastAPI) & Frontend (Vue3+Vite) development using Docker Compose**
-
----
-
-## Mục lục
-
-- [Giới thiệu](#giới-thiệu)
-- [Cấu trúc thư mục](#cấu-trúc-thư-mục)
-- [Yêu cầu hệ thống](#yêu-cầu-hệ-thống)
-- [Cài đặt & Chạy phát triển (development)](#cài-đặt--chạy-phát-triển-development)
-- [Build & Chạy production](#build--chạy-production)
-- [Cấu hình biến môi trường](#cấu-hình-biến-môi-trường)
-- [Một số lệnh hữu ích](#một-số-lệnh-hữu-ích)
-- [Liên hệ & đóng góp](#liên-hệ--đóng-góp)
+Nền tảng trợ lý giảng dạy thông minh hỗ trợ giảng viên quản lý tài liệu học thuật, lịch giảng dạy, mẫu thông báo, thống kê hoạt động và hỏi đáp trợ lý AI dựa trên ngữ cảnh tài liệu & lịch học (RAG).
 
 ---
 
-## Giới thiệu
+## Tổng quan công nghệ
 
-Repo này chứa toàn bộ mã nguồn frontend (Vue3, Vite) và backend (FastAPI, Python) cho dự án BTEC AI Teaching Assistant.  
-Tất cả workflow phát triển và production đều được docker hóa, hỗ trợ khởi động chỉ bằng một lệnh script.
+| Tầng | Công nghệ chính |
+|---|---|
+| **Backend** | Python 3.11+, FastAPI, SQLAlchemy 2, Alembic, MySQL 8.0, Redis 7, APScheduler, HTTPX |
+| **AI & Tài liệu** | `LLMProvider` đa nền tảng (Gemini API / OpenAI-compatible / Ollama / Fallback), trích xuất nội dung PDF, DOCX, PPTX, TXT |
+| **Frontend** | Vue 3, Vite 6, Pinia, Vue Router 4, Vue I18n (VI/EN), Vuetify 3 (tree-shaken), Lucide Icons, Chart.js 4, Schedule-X 2 |
+| **Kiểm thử** | `pytest` + `httpx` (Backend), `Vitest` + `@vue/test-utils` (Frontend) |
+| **Hạ tầng** | Docker Compose, Nginx reverse proxy & SPA cache control |
 
 ---
 
 ## Cấu trúc thư mục
 
-Giả sử cấu trúc repo của bạn như sau (bạn có thể giữ nguyên!):
-
+```text
+AI-Teaching-Assistant/
+├── docs/
+│   ├── ARCHITECTURE.md        # Kiến trúc hệ thống, bảo mật, AI/RAG, scheduler
+│   ├── API_SPEC.md            # Hợp đồng API chuẩn giữa Backend & Frontend
+│   └── DESIGN_SYSTEM.md       # Hệ màu Warm Academic (Light/Dark), typography 16px, component rules
+├── backend/
+│   ├── alembic/               # Database migrations (Alembic)
+│   ├── app/                   # Mã nguồn FastAPI (routes, services, repositories, models, schemas, core)
+│   ├── tests/                 # Bộ kiểm thử pytest (unit, integration, security/IDOR)
+│   ├── uploads/               # Thư mục lưu tệp tải lên (không commit lên git)
+│   ├── .env.example           # Mẫu biến môi trường Backend
+│   ├── Dockerfile
+│   └── requirements.txt
+├── frontend/
+│   ├── src/                   # Mã nguồn Vue 3 (assets, api, modules, stores, router, views)
+│   ├── tests/                 # Bộ kiểm thử Vitest
+│   ├── .env.example           # Mẫu biến môi trường Frontend
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   └── package.json
+├── docker-compose.yml         # Chạy trọn bộ MySQL + Redis + Backend + Frontend
+├── ngrok.yml.example          # Mẫu cấu hình ngrok (không lưu token thật)
+└── README.md
 ```
-.
-├── backend/                   # Chứa toàn bộ mã nguồn backend (FastAPI, Python)
-│   ├── app/                   # Code backend (route, model, ...), có thể đổi tùy dự án
-│   ├── requirements.txt       # Danh sách thư viện Python
-│   ├── Dockerfile             # Dockerfile cho backend
-│   ├── docker-compose.yml     # Docker compose riêng cho backend (nếu có)
-│   ├── .env.dev               # Biến môi trường mẫu cho dev (backend)
-│   ├── .env.prod              # Biến môi trường mẫu cho prod (backend)
-│   ├── .env                   # Biến môi trường thực tế (KHÔNG commit lên git)
-│   └── run-dev.sh             # Script chạy dev nhanh cho backend
-│
-├── frontend/                  # Chứa toàn bộ mã nguồn frontend (Vue3, Vite)
-│   ├── src/                   # Code Vue (component, store, router, ...)
-│   ├── public/                # Static asset cho frontend
-│   ├── package.json           # Quản lý package JS
-│   ├── Dockerfile             # Dockerfile cho frontend
-│   ├── docker-compose.yml     # Docker compose riêng cho frontend (nếu có)
-│   ├── .env.dev               # Biến môi trường mẫu cho dev (frontend)
-│   ├── .env.prod              # Biến môi trường mẫu cho prod (frontend)
-│   ├── .env                   # Biến môi trường thực tế (KHÔNG commit lên git)
-│   ├── run-dev.sh             # Script chạy dev nhanh cho frontend
-│   └── run-prod.sh            # Script build và chạy frontend production (nếu có)
-│
-├── README.md                  # Hướng dẫn tổng dự án
-└── ...                        # Các file/thư mục khác (docs, .github, scripts, v.v.)
-```
-
-**Giải thích sơ:**
-- `backend/`: Toàn bộ mã nguồn backend, cấu hình, script, env backend.
-- `frontend/`: Toàn bộ mã nguồn frontend, cấu hình, script, env frontend.
-- `.env.dev`, `.env.prod`: File cấu hình mẫu, KHÔNG dùng trực tiếp, commit lên repo để mọi người tham khảo.
-- `.env`: File thực tế để chạy, auto sinh từ script, KHÔNG commit lên git.
-- `run-dev.sh`, `run-prod.sh`: Script giúp khởi động môi trường dev/prod nhanh chóng, tự động setup env.
 
 ---
 
-## Yêu cầu hệ thống
+## Chạy nhanh bằng Docker Compose (Khuyên dùng)
 
-- **Docker** >= 20.10.x
-- **Docker Compose** >= 2.x
-- **(Linux/macOS/Windows đều hỗ trợ)**
+### 1. Chuẩn bị biến môi trường
 
----
-
-## Cài đặt & Chạy phát triển (development)
-
-**1. Clone repo:**
 ```bash
-git clone https://github.com/old-man-teach-code/BTEC-AI-Teaching-Assistant.git
-cd BTEC-AI-Teaching-Assistant
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
 ```
 
-**2. Backend:**
+Chỉnh sửa `backend/.env` để cấu hình `SECRET_KEY`, `INTERNAL_API_KEY`, và (tùy chọn) `GEMINI_API_KEY` hoặc `OPENAI_API_KEY` để kích hoạt AI Chatbot LLM thật.
+
+### 2. Khởi chạy toàn bộ hệ thống
+
 ```bash
-cd backend
-
-# Tuỳ chọn: Nếu muốn cấu hình biến môi trường cụ thể, chỉnh sửa file .env.dev theo ý bạn
-# Nếu không, có thể bỏ qua bước này, script sẽ tự động copy .env.dev thành .env khi chạy
-
-./run-dev.sh
-```
-- Script sẽ tự động copy `.env.dev` thành `.env`, build & chạy backend cùng database MySQL, auto migrate DB, show log realtime.
-
-**3. Frontend:**
-```bash
-cd ../frontend
-
-# Tuỳ chọn: Nếu muốn cấu hình biến môi trường cụ thể, chỉnh sửa file .env.dev theo ý bạn
-# Nếu không, có thể bỏ qua bước này, script sẽ tự động copy .env.dev thành .env khi chạy
-
-./run-dev.sh
-```
-- Script sẽ tự động copy `.env.dev` thành `.env`, build & chạy frontend dev server (hot reload), show log realtime.
-
-**4. Truy cập:**
-- Backend API: [http://localhost:8000](http://localhost:8000)
-- Frontend: [http://localhost:5173](http://localhost:5173)
-
----
-
-## Build & Chạy production
-
-**1. Backend:**
-```bash
-cd backend
-
-# Tuỳ chọn: Nếu muốn cấu hình biến môi trường production cụ thể, chỉnh sửa file .env.prod trước
-# Nếu không, script sẽ tự động copy .env.prod thành .env khi chạy
-
 docker compose up -d --build
 ```
 
-**2. Frontend:**
+### 3. Truy cập
+
+- **Frontend:** [http://localhost:5173](http://localhost:5173) (hoặc [http://localhost:3000](http://localhost:3000))
+- **Backend API & Swagger Docs:** [http://localhost:8000/docs](http://localhost:8000/docs)
+- **Health Check:** [http://localhost:8000/health](http://localhost:8000/health)
+
+### 4. Dừng hệ thống
+
 ```bash
-cd ../frontend
-
-# Tuỳ chọn: Nếu muốn cấu hình biến môi trường production cụ thể, chỉnh sửa file .env.prod trước
-# Nếu không, script sẽ tự động copy .env.prod thành .env khi chạy
-
-docker compose up -d --build frontend-prod
+docker compose down
+# Thêm -v nếu muốn xóa dữ liệu database volume
 ```
-- Frontend production sẽ chạy qua Nginx tại [http://localhost:3000](http://localhost:3000)
 
 ---
 
-## Cấu hình biến môi trường
+## Chạy phát triển thủ công (Local Development)
 
-- **.env.dev**  : Mẫu biến môi trường cho dev, commit lên repo.
-- **.env.prod** : Mẫu biến môi trường cho production, commit lên repo.
-- **.env**    : File thực tế dùng để chạy, luôn được generate tự động từ script, KHÔNG commit lên git (`.gitignore` đã có).
+### Backend
 
-> **Lưu ý:**  
-> Bạn có thể tuỳ chỉnh nội dung file `.env.dev` hoặc `.env.prod` trước khi chạy các script để thay đổi cấu hình theo ý muốn.  
-> Nếu không cần thay đổi gì, chỉ cần chạy script `./run-dev.sh` hoặc `./run-prod.sh` là đủ, hệ thống sẽ tự động sử dụng cấu hình mặc định.
+```bash
+cd backend
+cp .env.example .env
+python -m venv .venv
+# Linux/macOS: source .venv/bin/activate
+# Windows: .venv\Scripts\activate
+pip install -r requirements.txt
 
----
+# Chạy database migration
+alembic upgrade head
 
-## Một số lệnh hữu ích
+# Khởi chạy dev server
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
 
-- **Dừng toàn bộ containers:**
-  ```bash
-  docker compose down
-  ```
-- **Xóa volumes database (reset data):**
-  ```bash
-  docker volume ls          # tìm volume có tên btecai_mysql_db hoặc db_data
-  docker volume rm <volume_name>
-  ```
-- **Xem log realtime:**
-  ```bash
-  docker compose logs -f
-  ```
+### Frontend
 
----
-
-## Liên hệ & đóng góp
-
-- Mọi thắc mắc, báo lỗi hoặc đóng góp vui lòng mở [Issue](https://github.com/old-man-teach-code/BTEC-AI-Teaching-Assistant/issues) hoặc liên hệ trực tiếp.
-- Đóng góp code vui lòng tạo pull request và tuân thủ guideline của dự án.
+```bash
+cd frontend
+cp .env.example .env
+npm ci
+npm run dev
+```
 
 ---
 
-Happy Coding! 🚀
+## Kiểm thử & Kiểm tra chất lượng
+
+```bash
+# Backend unit & integration tests
+cd backend && pytest -v
+
+# Frontend lint, unit tests & production build
+cd frontend
+npm run lint:check
+npm run test
+npm run build
+```
+
+---
+
+## Tài liệu chi tiết
+
+- [Kiến trúc hệ thống (ARCHITECTURE.md)](./docs/ARCHITECTURE.md)
+- [Đặc tả API (API_SPEC.md)](./docs/API_SPEC.md)
+- [Hệ thống thiết kế UI (DESIGN_SYSTEM.md)](./docs/DESIGN_SYSTEM.md)
+- [Hướng dẫn Backend](./backend/README.md)
+- [Hướng dẫn Frontend](./frontend/README.md)

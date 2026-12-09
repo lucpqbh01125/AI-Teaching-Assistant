@@ -44,6 +44,7 @@
 </template>
 
 <script setup>
+defineOptions({ name: 'AppSidebar' })
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ROUTES, SIDEBAR_ITEMS_TOP } from '@/constants'
@@ -100,15 +101,15 @@ function goHome() {
 
 <style scoped>
 .app-sidebar {
-  width: var(--sidebar-w, 17.7143rem);
+  width: var(--sidebar-w, 16rem);
   height: 100dvh;
-  background: var(--color-white);
-  border-right: 0.0714rem solid var(--color-slate-200);
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  transition: width 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-  z-index: 200;
+  transition: width 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: var(--z-sidebar, 250);
   overflow: hidden;
 }
 
@@ -153,8 +154,8 @@ function goHome() {
   position: fixed;
   inset: 0;
   background: var(--color-ink-alpha-45);
-  backdrop-filter: blur(0.1429rem);
-  z-index: 199;
+  backdrop-filter: blur(2px);
+  z-index: 249;
 }
 
 .sidebar-backdrop-enter-active,

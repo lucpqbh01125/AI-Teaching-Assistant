@@ -171,7 +171,7 @@ onBeforeUnmount(() => {
 }
 
 .activity-section {
-  background: var(--color-white);
+  background: var(--color-surface);
   border-radius: var(--radius-lg, 1.1429rem);
   padding: var(--card-pad, 1.4286rem);
   border: 0.0714rem solid var(--color-slate-200);
@@ -245,7 +245,7 @@ onBeforeUnmount(() => {
 }
 
 .segmented-control__item.is-active {
-  background: var(--color-white);
+  background: var(--color-surface);
   color: var(--color-primary-600);
   box-shadow: var(--shadow-xs);
 }

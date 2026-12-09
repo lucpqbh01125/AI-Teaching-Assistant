@@ -88,6 +88,7 @@ class FolderContentItem(BaseModel):
     size_formatted: Optional[str] = None
     file_type: Optional[str] = None
     extension: Optional[str] = None
+    status: Optional[str] = None
     document_count: Optional[int] = None
     subfolder_count: Optional[int] = None
     total_size: Optional[int] = None

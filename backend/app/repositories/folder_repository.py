@@ -1,6 +1,6 @@
 """SQLAlchemy implementation of FolderRepositoryInterface."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Sequence
 
 from sqlalchemy import and_, desc, func
@@ -81,6 +81,14 @@ class FolderRepository(BaseRepository[Folder], FolderRepositoryInterface):
             .all()
         )
 
+    def list_all_by_owner(self, owner_id: int) -> List[Folder]:
+        return (
+            self.db.query(Folder)
+            .filter(Folder.owner_id == owner_id)
+            .order_by(Folder.name)
+            .all()
+        )
+
     def list_by_owner(
         self,
         owner_id: int,
@@ -121,9 +129,15 @@ class FolderRepository(BaseRepository[Folder], FolderRepositoryInterface):
         self.db.refresh(folder)
         return folder
 
-    def soft_delete(self, folder: Folder, *, commit: bool = True) -> Folder:
+    def soft_delete(
+        self,
+        folder: Folder,
+        *,
+        commit: bool = True,
+        deleted_at: Optional[datetime] = None,
+    ) -> Folder:
         folder.is_deleted = True
-        folder.deleted_at = utc_now()
+        folder.deleted_at = deleted_at or utc_now()
         if commit:
             self.db.commit()
             self.db.refresh(folder)

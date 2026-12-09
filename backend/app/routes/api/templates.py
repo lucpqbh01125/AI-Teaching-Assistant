@@ -21,6 +21,7 @@ router = APIRouter()
 
 
 @router.post("", response_model=Template)
+@router.post("/", response_model=Template, include_in_schema=False)
 def create_template(
     template: TemplateCreate,
     template_service: TemplateServiceInterface = Depends(get_template_service),
@@ -30,6 +31,7 @@ def create_template(
 
 
 @router.get("", response_model=List[Template])
+@router.get("/", response_model=List[Template], include_in_schema=False)
 def list_templates(
     category: Optional[TemplateCategory] = Query(default=None),
     pagination: PaginationParams = Depends(get_pagination),
@@ -42,6 +44,15 @@ def list_templates(
         skip=pagination.skip,
         limit=pagination.limit,
     )
+
+
+@router.get("/{template_id}", response_model=Template)
+def get_template(
+    template_id: int = Path(..., gt=0),
+    template_service: TemplateServiceInterface = Depends(get_template_service),
+    current_user: User = Depends(get_current_user),
+):
+    return template_service.get_template(template_id, current_user.id)
 
 
 @router.put("/{template_id}", response_model=Template)

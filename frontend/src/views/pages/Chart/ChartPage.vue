@@ -30,7 +30,7 @@
         />
         <VStatCard
           :label="t('chart.kpiTotalDocs')"
-          :value="documentsData.length"
+          :value="activeDocumentsCount"
           :icon="APP_ICONS.DOCUMENTS"
           tone="amber"
         />
@@ -180,7 +180,7 @@ const { t } = useI18n()
 const {
   loading,
   eventsData,
-  documentsData,
+  activeDocumentsCount,
   documentsTimeType,
   selectedPeriod,
   eventsTimeType,
@@ -241,7 +241,7 @@ const {
 }
 
 .chart-card {
-  background: var(--color-white);
+  background: var(--color-surface);
   border-radius: var(--radius-lg, 1.1429rem);
   box-shadow: var(--shadow-xs);
   overflow: hidden;

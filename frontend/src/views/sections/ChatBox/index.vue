@@ -38,6 +38,7 @@
 </template>
 
 <script setup>
+defineOptions({ name: 'ChatBoxWidget' })
 import { nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { APP_ICONS, BASE_COLORS } from '@/constants'
@@ -119,19 +120,19 @@ defineExpose({
 <style scoped>
 .chatbot-fab {
   position: fixed;
-  right: 1.7143rem;
-  bottom: 1.7143rem;
-  width: 4rem;
-  height: 4rem;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  width: 3.5rem;
+  height: 3.5rem;
   border-radius: 50%;
   border: none;
   background: var(--gradient-brand);
-  box-shadow: 0 0.5714rem 1.7143rem var(--color-primary-alpha-28);
+  box-shadow: 0 8px 24px var(--color-primary-alpha-28);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  z-index: 9999;
+  z-index: var(--z-chat-fab, 1101);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -142,21 +143,19 @@ defineExpose({
 
 .chat-box {
   position: fixed;
-  bottom: 6.5714rem;
-  right: 1.7143rem;
-  width: 27.1429rem;
-  max-width: calc(100vw - 2.2857rem);
-  height: 35.7143rem;
-  max-height: calc(100vh - 8.5714rem);
-  background: var(--color-white);
-  border: 0.0714rem solid var(--color-slate-200);
-  border-radius: var(--radius-lg, 1.1429rem);
-  box-shadow:
-    0 0.8571rem 2rem var(--color-ink-alpha-12),
-    0 1.7143rem 3.4286rem var(--color-ink-alpha-08);
+  bottom: 5.75rem;
+  right: 1.5rem;
+  width: 24.5rem;
+  max-width: calc(100vw - 2rem);
+  height: 34rem;
+  max-height: calc(100vh - 7.5rem);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
-  z-index: 9998;
+  z-index: var(--z-chat, 1100);
   overflow: hidden;
 }
 

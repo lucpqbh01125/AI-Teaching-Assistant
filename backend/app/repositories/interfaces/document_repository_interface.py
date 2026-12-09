@@ -1,6 +1,7 @@
 """Document repository contract."""
 
 from abc import abstractmethod
+from datetime import datetime
 from typing import Any, Dict, List, Optional, Sequence, Union
 
 from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP, DEFAULT_TRASH_RETENTION_DAYS
@@ -55,7 +56,28 @@ class DocumentRepositoryInterface(BaseRepositoryInterface[Document]):
         raise NotImplementedError
 
     @abstractmethod
-    def soft_delete(self, document: Document, *, commit: bool = True) -> Document:
+    def update_processing_result(
+        self,
+        document: Document,
+        *,
+        status: str,
+        extracted_text: Optional[str] = None,
+        processing_error: Optional[str] = None,
+    ) -> Document:
+        raise NotImplementedError
+
+    @abstractmethod
+    def list_ready_with_text(self, owner_id: int, limit: int = 8) -> List[Document]:
+        raise NotImplementedError
+
+    @abstractmethod
+    def soft_delete(
+        self,
+        document: Document,
+        *,
+        commit: bool = True,
+        deleted_at: Optional[datetime] = None,
+    ) -> Document:
         raise NotImplementedError
 
     @abstractmethod
@@ -64,6 +86,7 @@ class DocumentRepositoryInterface(BaseRepositoryInterface[Document]):
         document: Document,
         folder_id: Optional[int] = None,
         *,
+        set_folder: bool = False,
         commit: bool = True,
     ) -> Document:
         raise NotImplementedError

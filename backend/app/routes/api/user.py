@@ -1,11 +1,16 @@
-"""User profile routes with strict self-access enforcement."""
+"""User profile routes with strict self-access and admin-only directory listing."""
 
 from typing import List
 
 from fastapi import APIRouter, Depends, Path
 
 from core.exceptions import BadRequestError, ForbiddenError, NotFoundError
-from dependencies.deps import PaginationParams, get_current_user, get_pagination
+from dependencies.deps import (
+    PaginationParams,
+    get_current_user,
+    get_pagination,
+    require_admin_user,
+)
 from dependencies.services import get_user_service
 from models.user import User
 from schemas.user import UserRead, UserUpdate
@@ -18,7 +23,7 @@ router = APIRouter()
 def get_all_users(
     pagination: PaginationParams = Depends(get_pagination),
     user_service: UserServiceInterface = Depends(get_user_service),
-    _: User = Depends(get_current_user),
+    _: User = Depends(require_admin_user),
 ):
     return user_service.list_users(skip=pagination.skip, limit=pagination.limit)
 
@@ -34,7 +39,7 @@ def read_user(
     user_service: UserServiceInterface = Depends(get_user_service),
     current_user: User = Depends(get_current_user),
 ):
-    if current_user.id != user_id:
+    if current_user.id != user_id and not getattr(current_user, "is_admin", False):
         raise ForbiddenError("Access denied: You can only view your own profile")
     db_user = user_service.get_user(user_id)
     if db_user is None:

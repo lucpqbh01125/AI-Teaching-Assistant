@@ -1,34 +1,30 @@
-# Các file môi trường
+# Environment & Secrets
 .env
 .env.local
 .env.*
+!.env.example
 
 # Python cache files
 __pycache__/
-*/__pycache__/
-**/__pycache__/
 *.py[cod]
 *$py.class
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
 
 # Logs
 *.log
 request.log
 
-# IDE
+# IDE & OS
 .idea
 .vscode
 *.swp
 *.swo
-
-# OS
 .DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
 Thumbs.db
 
-# Docs - tài liệu nội bộ
-docs/
-/app/uploads/
+# Uploaded user files
+uploads/*
+!uploads/.gitkeep

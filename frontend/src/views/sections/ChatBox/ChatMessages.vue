@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div ref="scrollRef" class="chat-messages">
     <div class="chat-messages__container">
       <div v-if="displayTime" class="chat-messages__time">
@@ -100,7 +100,7 @@ defineExpose({
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  background: var(--color-white);
+  background: var(--color-surface);
 }
 
 .chat-messages__container {

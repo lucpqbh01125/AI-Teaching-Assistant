@@ -69,7 +69,7 @@ const {
   --sx-color-surface-container: var(--color-slate-50);
   --sx-color-surface-container-low: var(--color-slate-50);
   --sx-color-surface-container-high: var(--color-slate-100);
-  --sx-color-background: var(--color-white);
+  --sx-color-background: var(--color-surface);
   --sx-color-on-surface: var(--color-slate-900);
   --sx-color-outline: var(--color-slate-300);
   --sx-color-outline-variant: var(--color-slate-200);
@@ -84,7 +84,7 @@ const {
   max-width: none;
   max-height: none;
   border-radius: 0;
-  background: var(--color-white);
+  background: var(--color-surface);
   overflow: hidden;
   box-shadow: none;
   margin: 0;
@@ -156,7 +156,7 @@ const {
 .sx-vue-calendar-wrapper :deep(.sx__view-selection-selected-item) {
   border-radius: var(--radius-md, 0.7143rem) !important;
   border: 0.0714rem solid var(--color-slate-200) !important;
-  background: var(--color-white) !important;
+  background: var(--color-surface) !important;
   color: var(--color-slate-800) !important;
   font-weight: 600 !important;
   box-shadow: var(--shadow-xs) !important;
@@ -173,7 +173,7 @@ const {
   padding: 0.3571rem !important;
   border-radius: var(--radius-lg, 1rem) !important;
   border: 0.0714rem solid var(--color-slate-200) !important;
-  background: var(--color-white) !important;
+  background: var(--color-surface) !important;
   box-shadow: var(--shadow-lg) !important;
   overflow: hidden !important;
 }

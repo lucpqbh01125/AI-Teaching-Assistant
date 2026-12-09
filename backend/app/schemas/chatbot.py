@@ -37,3 +37,4 @@ class ChatReplyResponse(BaseModel):
     thread_id: str
     user_message: ChatMessageResponse
     assistant_message: ChatMessageResponse
+    sources: List[str] = Field(default_factory=list)

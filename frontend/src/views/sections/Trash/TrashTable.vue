@@ -54,7 +54,7 @@
                 </span>
               </div>
             </td>
-            <td class="meta-cell">{{ doc.type === 'folder' ? '—' : formatSize(doc.file_size) }}</td>
+            <td class="meta-cell">{{ doc.type === 'folder' ? 'â€”' : formatSize(doc.file_size) }}</td>
             <td>
               <div class="retention-cell">
                 <span class="retention-text" :class="getRetentionClass(doc.deleted_at)">
@@ -126,7 +126,7 @@
             </div>
             <div class="mobile-trash-card__meta">
               <span>{{ doc.type === 'folder' ? t('documents.filterFolder') : formatSize(doc.file_size) }}</span>
-              <span>•</span>
+              <span>â€¢</span>
               <span>{{ getAutoDeleteInfo(doc.deleted_at, 'date') }}</span>
             </div>
           </div>
@@ -215,7 +215,7 @@ const getRetentionClass = (deletedAt) => {
 
 <style scoped>
 .trash-container {
-  background-color: var(--color-white);
+  background-color: var(--color-surface);
   border-radius: var(--radius-lg, 1.1429rem);
   border: 0.0714rem solid var(--color-slate-200);
   box-shadow: var(--shadow-xs);
@@ -396,7 +396,7 @@ const getRetentionClass = (deletedAt) => {
   color: var(--color-slate-600);
   padding: 0.1429rem 0.5714rem;
   border-radius: var(--radius-pill, 71.3571rem);
-  background: var(--color-white);
+  background: var(--color-surface);
   border: 0.0714rem solid var(--color-slate-200);
 }
 

@@ -1,8 +1,8 @@
-"""Document routes delegating all business, cache, and storage logic to DocumentServiceInterface."""
+"""Document routes delegating all business, extraction, and storage logic to DocumentServiceInterface."""
 
 from typing import Any, Dict, Literal, Optional, Union
 
-from fastapi import APIRouter, Depends, File, Path, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Path, Query, UploadFile
 from fastapi.responses import FileResponse
 
 from core.constants import DEFAULT_TRASH_RETENTION_DAYS, MAX_TRASH_RETENTION_DAYS
@@ -17,6 +17,7 @@ from schemas.document import (
     DocumentUpdate,
 )
 from schemas.folder import DocumentMove
+from services.document_service import run_document_extraction_task
 from services.interfaces import DocumentServiceInterface
 
 router = APIRouter()
@@ -26,10 +27,15 @@ router = APIRouter()
 def upload_document(
     file: UploadFile = File(...),
     folder_id: Optional[int] = Query(default=None, gt=0),
+    auto_process: bool = Query(default=True),
+    background_tasks: BackgroundTasks = None,
     document_service: DocumentServiceInterface = Depends(get_document_service),
     current_user: User = Depends(get_current_user),
 ):
-    return document_service.upload_document(file, current_user.id, folder_id)
+    doc = document_service.upload_document(file, current_user.id, folder_id)
+    if auto_process and background_tasks is not None:
+        background_tasks.add_task(run_document_extraction_task, doc.id)
+    return doc
 
 
 @router.get("/", response_model=DocumentListResponse)
@@ -75,19 +81,12 @@ def download_latest_document(
     document_service: DocumentServiceInterface = Depends(get_document_service),
     current_user: User = Depends(get_current_user),
 ):
-    result = document_service.check_latest_download_cache(current_user.id)
-    file_info = result["file_info"]
-    if result["is_duplicate"]:
-        return FileResponse(
-            path=file_info["file_path"],
-            filename=file_info["filename"],
-            media_type=file_info["content_type"],
-        )
-    return {
-        "success": False,
-        "message": "File cached for duplicate-download check",
-        "filename": file_info["filename"],
-    }
+    file_info = document_service.download_latest_document(current_user.id)
+    return FileResponse(
+        path=file_info["file_path"],
+        filename=file_info["filename"],
+        media_type=file_info["content_type"],
+    )
 
 
 @router.delete("/latest/download/cache")
@@ -158,9 +157,17 @@ def download_document(
 @router.post("/{document_id}/process")
 def process_document(
     document_id: int = Path(..., gt=0),
+    async_mode: bool = Query(default=False),
+    background_tasks: BackgroundTasks = None,
     document_service: DocumentServiceInterface = Depends(get_document_service),
     current_user: User = Depends(get_current_user),
 ) -> Dict[str, Any]:
+    if async_mode and background_tasks is not None:
+        result = document_service.process_document(
+            document_id, current_user.id, run_sync=False
+        )
+        background_tasks.add_task(run_document_extraction_task, document_id)
+        return result
     return document_service.process_document(document_id, current_user.id)
 
 

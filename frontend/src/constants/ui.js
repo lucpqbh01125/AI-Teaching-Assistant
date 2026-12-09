@@ -1,4 +1,5 @@
-export const ACCEPTED_DOCUMENT_EXTENSIONS = '.pdf,.docx,.pptx'
+export const ACCEPTED_DOCUMENT_EXTENSIONS =
+  '.pdf,.docx,.pptx,.xlsx,.txt,.png,.jpg,.jpeg,.webp'
 
 export const DOCUMENT_UI_LIMITS = Object.freeze({
   MAX_TOP_FOLDERS: 4,
@@ -10,8 +11,8 @@ export const DOCUMENT_UI_LIMITS = Object.freeze({
 
 export const UI_TIMING = Object.freeze({
   EMAIL_CHECK_DEBOUNCE_MS: 500,
-  AUTH_PANEL_SWITCH_MS: 600,
-  DASHBOARD_REVEAL_MS: 300,
+  AUTH_PANEL_SWITCH_MS: 350,
+  DASHBOARD_REVEAL_MS: 200,
   CHART_REFRESH_MS: 100,
   TOAST_DEFAULT_MS: 3500,
   TOAST_SUCCESS_MS: 3000,
@@ -21,6 +22,7 @@ export const UI_TIMING = Object.freeze({
 
 export const ACTIVITY_STATUS = Object.freeze({
   UPLOAD: 'UPLOAD',
+  READY: 'READY',
   RESTORE: 'RESTORE',
   IN_PROGRESS: 'IN_PROGRESS',
   DELETE: 'DELETE',

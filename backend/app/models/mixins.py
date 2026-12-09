@@ -1,16 +1,18 @@
-"""Reusable SQLAlchemy mixins for timestamps and soft-delete fields."""
+"""Reusable SQLAlchemy mixins for UTC timestamps and soft-delete fields."""
 
-from sqlalchemy import Boolean, Column, DateTime, func
+from sqlalchemy import Boolean, Column, DateTime
+
+from utils.datetime_utils import utc_now
 
 
 class TimestampMixin:
-    """Adds timezone-aware created_at and updated_at columns."""
+    """Adds timezone-aware UTC created_at and updated_at columns."""
 
-    created_at = Column(DateTime(timezone=True), default=func.now(), nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
     updated_at = Column(
         DateTime(timezone=True),
-        default=func.now(),
-        onupdate=func.now(),
+        default=utc_now,
+        onupdate=utc_now,
         nullable=False,
     )
 

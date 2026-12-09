@@ -1,9 +1,9 @@
-"""SQLAlchemy implementation of EventRepositoryInterface."""
+"""SQLAlchemy implementation of EventRepositoryInterface with UTC normalization & reminder reset."""
 
 from datetime import datetime
 from typing import List, Optional
 
-from sqlalchemy import and_
+from sqlalchemy import and_, func
 from sqlalchemy.orm import Query, Session
 
 from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP
@@ -11,6 +11,7 @@ from models.event import Event
 from repositories.base_repository import BaseRepository
 from repositories.interfaces.event_repository_interface import EventRepositoryInterface
 from schemas.event import EventCreate, EventOverlapCheck, EventUpdate
+from utils.datetime_utils import to_utc
 
 
 class EventRepository(BaseRepository[Event], EventRepositoryInterface):
@@ -26,13 +27,16 @@ class EventRepository(BaseRepository[Event], EventRepositoryInterface):
     ) -> Query:
         query = self.db.query(Event).filter(Event.owner_id == owner_id)
         if start_date is not None:
-            query = query.filter(Event.end_time >= start_date)
+            query = query.filter(Event.end_time >= to_utc(start_date))
         if end_date is not None:
-            query = query.filter(Event.start_time <= end_date)
+            query = query.filter(Event.start_time <= to_utc(end_date))
         return query
 
     def create_event(self, event_data: EventCreate, owner_id: int) -> Event:
-        db_event = Event(**event_data.model_dump(), owner_id=owner_id)
+        data = event_data.model_dump()
+        data["start_time"] = to_utc(data["start_time"])
+        data["end_time"] = to_utc(data["end_time"])
+        db_event = Event(**data, owner_id=owner_id)
         return self.add(db_event, commit=True)
 
     def list_by_owner(
@@ -62,8 +66,20 @@ class EventRepository(BaseRepository[Event], EventRepositoryInterface):
         ).count()
 
     def update_event(self, event: Event, event_update: EventUpdate) -> Event:
-        for field, value in event_update.model_dump(exclude_unset=True).items():
+        update_data = event_update.model_dump(exclude_unset=True)
+        rescheduled = False
+        if "start_time" in update_data and update_data["start_time"] is not None:
+            update_data["start_time"] = to_utc(update_data["start_time"])
+            rescheduled = True
+        if "end_time" in update_data and update_data["end_time"] is not None:
+            update_data["end_time"] = to_utc(update_data["end_time"])
+        if "reminder_minutes" in update_data:
+            rescheduled = True
+
+        for field, value in update_data.items():
             setattr(event, field, value)
+        if rescheduled:
+            event.reminded = False
         self.db.commit()
         self.db.refresh(event)
         return event
@@ -71,15 +87,19 @@ class EventRepository(BaseRepository[Event], EventRepositoryInterface):
     def find_overlaps(
         self, owner_id: int, overlap_check: EventOverlapCheck
     ) -> List[Event]:
+        start_utc = to_utc(overlap_check.start_time)
+        end_utc = to_utc(overlap_check.end_time)
         query = self.db.query(Event).filter(
             Event.owner_id == owner_id,
             and_(
-                Event.start_time < overlap_check.end_time,
-                Event.end_time > overlap_check.start_time,
+                Event.start_time < end_utc,
+                Event.end_time > start_utc,
             ),
         )
         if overlap_check.event_type:
-            query = query.filter(Event.event_type == overlap_check.event_type)
+            query = query.filter(
+                func.lower(Event.event_type) == overlap_check.event_type.lower()
+            )
         if overlap_check.exclude_event_id is not None:
             query = query.filter(Event.id != overlap_check.exclude_event_id)
         return query.all()
@@ -89,7 +109,7 @@ class EventRepository(BaseRepository[Event], EventRepositoryInterface):
     ) -> List[Event]:
         return (
             self.db.query(Event)
-            .filter(Event.owner_id == owner_id, Event.start_time >= from_time)
+            .filter(Event.owner_id == owner_id, Event.start_time >= to_utc(from_time))
             .order_by(Event.start_time)
             .limit(limit)
             .all()
@@ -107,9 +127,9 @@ class EventRepository(BaseRepository[Event], EventRepositoryInterface):
         if owner_id is not None:
             query = query.filter(Event.owner_id == owner_id)
         if start_time is not None:
-            query = query.filter(Event.start_time == start_time)
+            query = query.filter(Event.start_time == to_utc(start_time))
         if end_time is not None:
-            query = query.filter(Event.end_time == end_time)
+            query = query.filter(Event.end_time == to_utc(end_time))
         return query.first()
 
     def mark_reminded(self, event: Event, *, commit: bool = True) -> Event:

@@ -9,7 +9,7 @@ import {
 } from '@schedule-x/calendar'
 import { CalendarApi } from '@/api'
 import { useAbortController, useEventColors } from '@/composables'
-import { APP_DOM_EVENTS, DEFAULT_REMINDER_MINUTES, EVENT_TYPE_OPTIONS } from '@/constants'
+import { APP_DOM_EVENTS, DEFAULT_REMINDER_MINUTES, EVENT_TYPE_OPTIONS, PAGINATION } from '@/constants'
 import { getAppIntlLocale } from '@/plugins/i18n'
 import ToastService from '@/services/toast.service'
 import { toLocalDateString } from '@/utils/date'
@@ -51,7 +51,11 @@ export function useCalendarPage() {
   const filteredEvents = computed(() =>
     selectedTypeFilter.value === 'all'
       ? events.value
-      : events.value.filter((event) => event.type === selectedTypeFilter.value)
+      : events.value.filter(
+          (event) =>
+            String(event.type || '').toLowerCase() ===
+            String(selectedTypeFilter.value || '').toLowerCase()
+        )
   )
 
   const visibleEventsCount = computed(() => filteredEvents.value.length)
@@ -174,7 +178,10 @@ export function useCalendarPage() {
     const signal = newLoadSignal()
 
     try {
-      const raw = await CalendarApi.getList({}, { signal, silentError: true })
+      const raw = await CalendarApi.getList(
+        { limit: PAGINATION.EVENT_LIMIT },
+        { signal, silentError: true }
+      )
       const safeRaw = normalizeListResponse(raw).items
 
       events.value = safeRaw.map((e) => {
@@ -184,11 +191,12 @@ export function useCalendarPage() {
           title: e.title,
           start: toDisplayDatetime(e.start_time),
           end: toDisplayDatetime(e.end_time),
-          description: e.description,
-          location: e.location,
+          description: e.description || '',
+          location: e.location || '',
           type,
+          isAllDay: Boolean(e.is_all_day),
           remind: e.reminder_minutes ?? DEFAULT_REMINDER_MINUTES,
-          color: getColorByType(type),
+          color: e.color || getColorByType(type),
         }
       })
 
