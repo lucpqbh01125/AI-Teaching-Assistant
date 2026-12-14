@@ -43,6 +43,7 @@ export default {
       url: API_ENDPOINTS.AUTH.CHANGE_PASSWORD,
       method: 'PUT',
       data,
+      skipAuthRetry: true,
       ...options,
     })
   },

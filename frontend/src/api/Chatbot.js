@@ -17,6 +17,7 @@ export default {
       method: 'POST',
       data,
       timeout: CHATBOT_HTTP_TIMEOUT_MS,
+      skipAuthRetry: true,
       ...options,
     })
   },

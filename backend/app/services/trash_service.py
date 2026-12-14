@@ -129,19 +129,23 @@ class TrashService(TrashServiceInterface):
                 )
 
         if deleted_items:
-            if expanded_folder_ids:
-                self._document_repo.bulk_hard_delete_by_folder_ids(
-                    list(expanded_folder_ids), owner_id=owner_id, commit=False
-                )
-            if standalone_doc_ids_to_delete:
-                self._document_repo.bulk_hard_delete_by_ids(
-                    standalone_doc_ids_to_delete, owner_id=owner_id, commit=False
-                )
-            if expanded_folder_ids:
-                self._folder_repo.bulk_hard_delete_by_ids(
-                    list(expanded_folder_ids), owner_id=owner_id, commit=False
-                )
-            self._document_repo.commit()
+            try:
+                if expanded_folder_ids:
+                    self._document_repo.bulk_hard_delete_by_folder_ids(
+                        list(expanded_folder_ids), owner_id=owner_id, commit=False
+                    )
+                if standalone_doc_ids_to_delete:
+                    self._document_repo.bulk_hard_delete_by_ids(
+                        standalone_doc_ids_to_delete, owner_id=owner_id, commit=False
+                    )
+                if expanded_folder_ids:
+                    self._folder_repo.bulk_hard_delete_by_ids(
+                        list(expanded_folder_ids), owner_id=owner_id, commit=False
+                    )
+                self._document_repo.commit()
+            except Exception:
+                self._document_repo.rollback()
+                raise
             for path in set(file_paths_to_remove):
                 delete_file(path)
 
@@ -205,23 +209,28 @@ class TrashService(TrashServiceInterface):
             ]
 
             deleted_count = 0
-            if expanded_folder_ids:
-                deleted_count += self._document_repo.bulk_hard_delete_by_folder_ids(
-                    list(expanded_folder_ids), owner_id=owner_id, commit=False
-                )
-            if standalone_doc_ids:
-                deleted_count += self._document_repo.bulk_hard_delete_by_ids(
-                    standalone_doc_ids, owner_id=owner_id, commit=False
-                )
-            if expanded_folder_ids:
-                deleted_count += self._folder_repo.bulk_hard_delete_by_ids(
-                    list(expanded_folder_ids), owner_id=owner_id, commit=False
-                )
+            try:
+                if expanded_folder_ids:
+                    deleted_count += self._document_repo.bulk_hard_delete_by_folder_ids(
+                        list(expanded_folder_ids), owner_id=owner_id, commit=False
+                    )
+                if standalone_doc_ids:
+                    deleted_count += self._document_repo.bulk_hard_delete_by_ids(
+                        standalone_doc_ids, owner_id=owner_id, commit=False
+                    )
+                if expanded_folder_ids:
+                    deleted_count += self._folder_repo.bulk_hard_delete_by_ids(
+                        list(expanded_folder_ids), owner_id=owner_id, commit=False
+                    )
 
-            if deleted_count == 0:
-                break
+                if deleted_count == 0:
+                    self._document_repo.rollback()
+                    break
 
-            self._document_repo.commit()
+                self._document_repo.commit()
+            except Exception:
+                self._document_repo.rollback()
+                raise
             # Clean up disk files immediately after each committed batch so mid-run failures
             # cannot orphan files from already-committed batches.
             for path in set(batch_paths):

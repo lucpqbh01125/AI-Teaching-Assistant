@@ -14,7 +14,7 @@ import {
 import { translate } from '@/plugins/i18n'
 import ToastService from '@/services/toast.service'
 import { extractApiErrorMessage, isCanceledError } from '@/utils/error'
-import { createInvalidResponseError, parseStrictNonNegativeNumber } from '@/utils/list'
+import { createInvalidResponseError, parseStrictNonNegativeInteger } from '@/utils/list'
 import { logger } from '@/utils/logger'
 import { SyncEvent, useMultiTabSync } from '@/modules/Notification/composables/useMultiTabSync'
 
@@ -111,7 +111,7 @@ export const useNotificationStore = defineStore('notification', () => {
       if (!stats || typeof stats !== 'object' || Array.isArray(stats)) {
         throw createInvalidResponseError('Invalid notification stats payload')
       }
-      const count = parseStrictNonNegativeNumber(stats.unread_count)
+      const count = parseStrictNonNegativeInteger(stats.unread_count)
       if (count === null) {
         throw createInvalidResponseError('Invalid unread_count in notification stats')
       }
@@ -239,7 +239,7 @@ export const useNotificationStore = defineStore('notification', () => {
     completedReadSeqMap.set(idKey, ++mutationSeq)
     pendingMarkReadMap.delete(idKey)
 
-    const parsedCount = parseStrictNonNegativeNumber(remoteUnreadCount)
+    const parsedCount = parseStrictNonNegativeInteger(remoteUnreadCount)
     if (parsedCount !== null) {
       unreadCount.value = parsedCount
     } else if (liveItem) {

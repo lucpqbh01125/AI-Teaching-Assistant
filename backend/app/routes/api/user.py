@@ -53,6 +53,8 @@ def update_current_user(
     current_user: User = Depends(get_current_user),
     user_service: UserServiceInterface = Depends(get_user_service),
 ):
+    if not user_update.model_dump(exclude_unset=True):
+        raise BadRequestError("No valid fields to update")
     return user_service.update_user(current_user, user_update)
 
 

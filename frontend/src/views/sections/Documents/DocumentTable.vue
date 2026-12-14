@@ -2,7 +2,7 @@
   <section class="files-container">
     <VLoadingState v-if="loading && items.length === 0" :message="t('common.loading')" />
     <VNoData
-      v-else-if="error && items.length === 0"
+      v-else-if="error"
       variant="documents"
       :title="error"
       :action-label="t('common.retry')"

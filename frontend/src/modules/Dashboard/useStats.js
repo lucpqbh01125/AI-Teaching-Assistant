@@ -243,15 +243,19 @@ export function useStats() {
     tomorrow.setDate(today.getDate() + 1)
     const tomorrowStr = toLocalDateString(tomorrow)
 
-    const tomorrowList = safeEvents.filter((e) => toLocalDateString(e.start) === tomorrowStr)
+    const tomorrowList = safeEvents.filter(
+      (eventItem) => toLocalDateString(eventItem.start) === tomorrowStr,
+    )
     tomorrowEvents.value = tomorrowList
-    const localTodayCount = safeEvents.filter((e) => toLocalDateString(e.start) === todayStr).length
+    const localTodayCount = safeEvents.filter(
+      (eventItem) => toLocalDateString(eventItem.start) === todayStr,
+    ).length
 
     rawStats.value = {
       ...rawStats.value,
       announcements: tomorrowList.length,
       announcementMessage: buildAnnouncementMessage(tomorrowList),
-      scheduledToday: rawStats.value.scheduledToday || localTodayCount,
+      scheduledToday: rawStats.value.scheduledToday ?? localTodayCount,
     }
   }
 

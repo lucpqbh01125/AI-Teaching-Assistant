@@ -137,12 +137,19 @@ export const useChatbotStore = defineStore('chatbot', () => {
     }
   }
 
+  let clearAbortController = null
+
   async function clearHistory() {
     if (isClearing.value) return
     const activeEpoch = sessionEpoch
+    clearAbortController?.abort()
+    clearAbortController = new AbortController()
     isClearing.value = true
     try {
-      await ChatbotApi.clearHistory({ silentError: true })
+      await ChatbotApi.clearHistory({
+        silentError: true,
+        signal: clearAbortController.signal,
+      })
       if (activeEpoch !== sessionEpoch) return
       messages.value = []
       ensureGreeting()
@@ -163,6 +170,8 @@ export const useChatbotStore = defineStore('chatbot', () => {
     sessionEpoch += 1
     sendAbortController?.abort()
     sendAbortController = null
+    clearAbortController?.abort()
+    clearAbortController = null
     historyList.reset()
     isOpen.value = false
     isTyping.value = false

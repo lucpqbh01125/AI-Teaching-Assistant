@@ -1,6 +1,7 @@
 """HTTP observability middleware: X-Request-ID correlation and structured request access logging."""
 
 import logging
+import re
 import time
 import uuid
 from contextvars import ContextVar
@@ -14,6 +15,7 @@ logger = logging.getLogger("app.access")
 _request_id_ctx: ContextVar[str] = ContextVar("request_id", default="")
 
 _SAFE_REQUEST_ID_MAX_LEN = 64
+_SAFE_REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 
 def get_request_id() -> str:
@@ -24,7 +26,11 @@ def get_request_id() -> str:
 def _resolve_request_id(raw: str | None) -> str:
     if raw:
         cleaned = raw.strip()
-        if cleaned and len(cleaned) <= _SAFE_REQUEST_ID_MAX_LEN and cleaned.isascii():
+        if (
+            cleaned
+            and len(cleaned) <= _SAFE_REQUEST_ID_MAX_LEN
+            and _SAFE_REQUEST_ID_PATTERN.fullmatch(cleaned)
+        ):
             return cleaned
     return uuid.uuid4().hex
 

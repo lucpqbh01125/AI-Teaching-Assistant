@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP
 from models.message import Message
-from repositories.base_repository import BaseRepository
+from repositories.base_repository import BaseRepository, clamp_pagination
 from repositories.interfaces.message_repository_interface import (
     MessageRepositoryInterface,
 )
@@ -35,12 +35,13 @@ class MessageRepository(BaseRepository[Message], MessageRepositoryInterface):
         skip: int = DEFAULT_SKIP,
         limit: int = DEFAULT_LIMIT,
     ) -> List[Message]:
+        safe_skip, safe_limit = clamp_pagination(skip, limit)
         return (
             self.db.query(Message)
             .filter(Message.threadId == thread_id, Message.owner_id == owner_id)
             .order_by(desc(Message.created_at), desc(Message.id))
-            .offset(skip)
-            .limit(limit)
+            .offset(safe_skip)
+            .limit(safe_limit)
             .all()
         )
 
@@ -50,12 +51,13 @@ class MessageRepository(BaseRepository[Message], MessageRepositoryInterface):
         skip: int = DEFAULT_SKIP,
         limit: int = DEFAULT_LIMIT,
     ) -> List[Message]:
+        safe_skip, safe_limit = clamp_pagination(skip, limit)
         return (
             self.db.query(Message)
             .filter(Message.owner_id == owner_id)
             .order_by(desc(Message.created_at), desc(Message.id))
-            .offset(skip)
-            .limit(limit)
+            .offset(safe_skip)
+            .limit(safe_limit)
             .all()
         )
 

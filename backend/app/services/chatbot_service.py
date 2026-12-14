@@ -116,6 +116,23 @@ class ChatbotService(ChatbotServiceInterface):
         limit: int = DEFAULT_LIMIT,
     ) -> ChatHistoryResponse:
         thread_id = _thread_id_for_user(user_id)
+        if self._message_repo is None and self._session_factory is not None:
+            db = self._session_factory()
+            try:
+                message_repo: MessageRepositoryInterface = MessageRepository(db)
+                total = message_repo.count_by_thread(thread_id, owner_id=user_id)
+                raw_messages = message_repo.list_by_thread(
+                    thread_id, owner_id=user_id, skip=skip, limit=limit
+                )
+                ordered = list(reversed(raw_messages))
+                return ChatHistoryResponse(
+                    thread_id=thread_id,
+                    total=total,
+                    items=[_to_chat_message(msg) for msg in ordered],
+                )
+            finally:
+                db.close()
+
         total = self._message_repo.count_by_thread(thread_id, owner_id=user_id)
         raw_messages = self._message_repo.list_by_thread(
             thread_id, owner_id=user_id, skip=skip, limit=limit
@@ -383,7 +400,8 @@ class ChatbotService(ChatbotServiceInterface):
             user_id=user_id,
         )
         if not reply_text:
-            reply_text = self._build_contextual_fallback_reply(
+            reply_text = await anyio.to_thread.run_sync(
+                self._build_contextual_fallback_reply,
                 content,
                 user_name,
                 turn.rag.upcoming,
@@ -405,7 +423,18 @@ class ChatbotService(ChatbotServiceInterface):
 
     def clear_history(self, user_id: int) -> Dict[str, Any]:
         thread_id = _thread_id_for_user(user_id)
-        deleted = self._message_repo.delete_by_thread(thread_id, owner_id=user_id)
+        if self._message_repo is None and self._session_factory is not None:
+            db = self._session_factory()
+            try:
+                message_repo: MessageRepositoryInterface = MessageRepository(db)
+                deleted = message_repo.delete_by_thread(thread_id, owner_id=user_id)
+            except Exception:
+                db.rollback()
+                raise
+            finally:
+                db.close()
+        else:
+            deleted = self._message_repo.delete_by_thread(thread_id, owner_id=user_id)
         return {
             "thread_id": thread_id,
             "deleted_count": deleted,

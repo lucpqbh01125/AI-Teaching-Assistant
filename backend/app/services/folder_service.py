@@ -262,13 +262,17 @@ class FolderService(FolderServiceInterface):
             file_paths = [doc.file_path for doc in docs if doc.file_path]
 
             # Bulk SQL delete avoids recursive ORM lazy-loading cascade storms and handles cycles safely
-            self._document_repo.bulk_hard_delete_by_folder_ids(
-                subtree_ids, owner_id=owner_id, commit=False
-            )
-            self._folder_repo.bulk_hard_delete_by_ids(
-                subtree_ids, owner_id=owner_id, commit=False
-            )
-            self._folder_repo.commit()
+            try:
+                self._document_repo.bulk_hard_delete_by_folder_ids(
+                    subtree_ids, owner_id=owner_id, commit=False
+                )
+                self._folder_repo.bulk_hard_delete_by_ids(
+                    subtree_ids, owner_id=owner_id, commit=False
+                )
+                self._folder_repo.commit()
+            except Exception:
+                self._folder_repo.rollback()
+                raise
             for path in set(file_paths):
                 delete_file(path)
 
@@ -290,22 +294,26 @@ class FolderService(FolderServiceInterface):
         ]
         subtree_ids = [f.id for f in subtree_folders] or [folder_id]
 
-        self._folder_repo.bulk_soft_delete_by_ids(
-            subtree_ids, owner_id=owner_id, deleted_at=deleted_ts, commit=False
-        )
-
-        docs = self._document_repo.list_in_folders(
-            subtree_ids, owner_id=owner_id, is_deleted=False
-        )
-        if docs:
-            self._document_repo.bulk_soft_delete_by_ids(
-                [doc.id for doc in docs],
-                owner_id=owner_id,
-                deleted_at=deleted_ts,
-                commit=False,
+        try:
+            self._folder_repo.bulk_soft_delete_by_ids(
+                subtree_ids, owner_id=owner_id, deleted_at=deleted_ts, commit=False
             )
 
-        self._folder_repo.commit()
+            docs = self._document_repo.list_in_folders(
+                subtree_ids, owner_id=owner_id, is_deleted=False
+            )
+            if docs:
+                self._document_repo.bulk_soft_delete_by_ids(
+                    [doc.id for doc in docs],
+                    owner_id=owner_id,
+                    deleted_at=deleted_ts,
+                    commit=False,
+                )
+
+            self._folder_repo.commit()
+        except Exception:
+            self._folder_repo.rollback()
+            raise
 
         return {
             "message": f"Folder '{folder_name}' moved to trash",

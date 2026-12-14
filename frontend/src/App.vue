@@ -29,8 +29,9 @@ function handleUnauthorized() {
   }
 }
 
-function handleTokenRefreshed(event) {
-  const { accessToken, refreshToken } = event?.detail || {}
+function handleTokenRefreshed() {
+  const accessToken = TokenStorage.get()
+  const refreshToken = TokenStorage.getRefresh()
   if (typeof accessToken === 'string' && accessToken.trim() !== '') {
     authStore.setJwt(accessToken, refreshToken)
   }

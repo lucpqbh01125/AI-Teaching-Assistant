@@ -102,6 +102,7 @@ class Settings:
     # Auth rate limits
     AUTH_RATE_LIMIT_MAX: int = int(os.getenv("AUTH_RATE_LIMIT_MAX", "20"))
     AUTH_RATE_LIMIT_WINDOW_SECONDS: int = int(os.getenv("AUTH_RATE_LIMIT_WINDOW_SECONDS", "60"))
+    TRUSTED_PROXIES: List[str] = _parse_csv(os.getenv("TRUSTED_PROXIES", ""))
 
     # CORS settings
     CORS_ORIGINS: List[str] = _parse_csv(

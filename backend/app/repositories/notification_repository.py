@@ -14,7 +14,7 @@ from models.notification import (
     NotificationRespondStatus,
     NotificationType,
 )
-from repositories.base_repository import BaseRepository
+from repositories.base_repository import BaseRepository, clamp_pagination
 from repositories.interfaces.notification_repository_interface import (
     NotificationRepositoryInterface,
 )
@@ -117,11 +117,12 @@ class NotificationRepository(BaseRepository[Notification], NotificationRepositor
         skip: int = DEFAULT_SKIP,
         limit: int = DEFAULT_LIMIT,
     ) -> List[Notification]:
+        safe_skip, safe_limit = clamp_pagination(skip, limit)
         return (
             self._build_user_active_query(user_id)
             .order_by(desc(Notification.created_at), desc(Notification.id))
-            .offset(skip)
-            .limit(limit)
+            .offset(safe_skip)
+            .limit(safe_limit)
             .all()
         )
 

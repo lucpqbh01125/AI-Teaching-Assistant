@@ -6,7 +6,12 @@ from typing import Dict, List, Optional, Sequence
 from sqlalchemy import and_, func
 from sqlalchemy.orm import Query, Session
 
-from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP, DEFAULT_UPCOMING_EVENTS_LIMIT
+from core.constants import (
+    DEFAULT_LIMIT,
+    DEFAULT_SKIP,
+    DEFAULT_UPCOMING_EVENTS_LIMIT,
+    MAX_REMINDER_BATCH_SIZE,
+)
 from models.event import Event
 from repositories.base_repository import BaseRepository, clamp_pagination
 from repositories.interfaces.event_repository_interface import EventRepositoryInterface
@@ -168,6 +173,7 @@ class EventRepository(BaseRepository[Event], EventRepositoryInterface):
                 Event.start_time <= to_utc(window_end),
             )
             .order_by(Event.start_time, Event.id)
+            .limit(MAX_REMINDER_BATCH_SIZE)
             .all()
         )
 

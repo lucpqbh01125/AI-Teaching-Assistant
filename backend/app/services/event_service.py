@@ -160,7 +160,7 @@ class EventService(EventServiceInterface):
         overlap_check: EventOverlapCheck,
     ) -> List[EventResponse]:
         conflicts = self._event_repo.find_overlaps(
-            owner_id, overlap_check, for_update=True
+            owner_id, overlap_check, for_update=False
         )
         return [EventResponse.model_validate(event) for event in conflicts]
 

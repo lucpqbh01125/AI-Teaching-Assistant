@@ -35,7 +35,7 @@ def get_all_messages(
 
 @router.get("/thread/{thread_id}", response_model=List[MessageRead])
 def get_messages_by_thread(
-    thread_id: str = Path(..., min_length=1),
+    thread_id: str = Path(..., min_length=1, max_length=255),
     pagination: PaginationParams = Depends(get_pagination),
     message_service: MessageServiceInterface = Depends(get_message_service),
     current_user: User = Depends(get_current_user),
@@ -47,7 +47,7 @@ def get_messages_by_thread(
 
 @router.get("/thread/{thread_id}/count")
 def get_thread_message_count(
-    thread_id: str = Path(..., min_length=1),
+    thread_id: str = Path(..., min_length=1, max_length=255),
     message_service: MessageServiceInterface = Depends(get_message_service),
     current_user: User = Depends(get_current_user),
 ):

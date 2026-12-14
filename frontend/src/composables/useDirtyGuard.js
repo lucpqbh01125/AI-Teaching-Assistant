@@ -6,11 +6,19 @@ import ConfirmService from '@/services/confirm.service'
  * Shared dirty-form snapshot guard for modal/drawer editors.
  * Tracks serialized initial form state and prompts confirmation before discarding unsaved edits.
  */
+function serializeSnapshot(value) {
+  try {
+    return JSON.stringify(value) ?? ''
+  } catch {
+    return ''
+  }
+}
+
 export function useDirtyGuard(getSnapshot, isOpenRef, isBusyRef) {
   const initialSnapshot = ref('')
 
   function captureSnapshot() {
-    initialSnapshot.value = JSON.stringify(getSnapshot())
+    initialSnapshot.value = serializeSnapshot(getSnapshot())
   }
 
   function resetSnapshot() {
@@ -19,7 +27,7 @@ export function useDirtyGuard(getSnapshot, isOpenRef, isBusyRef) {
 
   const isDirty = computed(() => {
     if (!isOpenRef.value || !initialSnapshot.value) return false
-    return JSON.stringify(getSnapshot()) !== initialSnapshot.value
+    return serializeSnapshot(getSnapshot()) !== initialSnapshot.value
   })
 
   async function confirmDiscardIfDirty() {

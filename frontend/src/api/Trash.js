@@ -42,6 +42,7 @@ export default {
       url: API_ENDPOINTS.TRASH.BULK_HARD_DELETE,
       method: 'DELETE',
       data,
+      skipAuthRetry: true,
       ...options,
     })
   },
@@ -50,6 +51,7 @@ export default {
     return http({
       url: API_ENDPOINTS.TRASH.EMPTY,
       method: 'DELETE',
+      skipAuthRetry: true,
       ...options,
     })
   },

@@ -7,6 +7,7 @@ export default {
       url: API_ENDPOINTS.SUPPORT.TICKETS,
       method: 'POST',
       data,
+      skipAuthRetry: true,
       ...options,
     })
   },

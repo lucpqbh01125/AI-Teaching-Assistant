@@ -10,13 +10,19 @@ from core.security import check_rate_limit
 
 
 def resolve_client_ip(request: Request) -> str:
-    """Extract client IP, preferring the leftmost X-Forwarded-For entry behind a reverse proxy."""
-    forwarded = request.headers.get("X-Forwarded-For", "").strip()
-    if forwarded:
-        first_hop = forwarded.split(",")[0].strip()
-        if first_hop:
-            return first_hop[:64]
-    return request.client.host if request.client else "unknown"
+    """Extract client IP safely, trusting X-Forwarded-For only from configured trusted proxies."""
+    direct_host = request.client.host if request.client else "unknown"
+    trusted_proxies = set(getattr(settings, "TRUSTED_PROXIES", []) or [])
+    if trusted_proxies and direct_host in trusted_proxies:
+        forwarded = request.headers.get("X-Forwarded-For", "").strip()
+        if forwarded:
+            hops = [hop.strip() for hop in forwarded.split(",") if hop.strip()]
+            for hop in reversed(hops):
+                if hop not in trusted_proxies:
+                    return hop[:64]
+            if hops:
+                return hops[0][:64]
+    return direct_host[:64]
 
 
 def enforce_auth_rate_limit(request: Request, scope: str) -> None:

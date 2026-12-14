@@ -12,16 +12,16 @@ export function buildListParams(params = {}, defaults = {}) {
     ...params,
   }
 
-  const normalized = Object.entries(merged).reduce((acc, [key, value]) => {
-    if (value === null || value === undefined) return acc
+  const normalized = Object.entries(merged).reduce((accumulator, [key, value]) => {
+    if (value === null || value === undefined) return accumulator
     if (typeof value === 'string') {
       const trimmed = value.trim()
-      if (!trimmed) return acc
-      acc[key] = trimmed
-      return acc
+      if (!trimmed) return accumulator
+      accumulator[key] = trimmed
+      return accumulator
     }
-    acc[key] = value
-    return acc
+    accumulator[key] = value
+    return accumulator
   }, {})
 
   if (normalized.skip !== undefined) {
@@ -41,9 +41,9 @@ export function buildListParams(params = {}, defaults = {}) {
 }
 
 export function createInvalidResponseError(message = 'Invalid API response structure') {
-  const err = new Error(message)
-  err.code = 'ERR_INVALID_RESPONSE'
-  return err
+  const error = new Error(message)
+  error.code = 'ERR_INVALID_RESPONSE'
+  return error
 }
 
 /**
@@ -56,11 +56,22 @@ export function parseStrictNonNegativeNumber(raw) {
   if (typeof raw === 'string' && raw.trim() === '') {
     return null
   }
-  const num = Number(raw)
-  if (!Number.isFinite(num) || num < 0) {
+  const parsedNumber = Number(raw)
+  if (!Number.isFinite(parsedNumber) || parsedNumber < 0) {
     return null
   }
-  return num
+  return parsedNumber
+}
+
+/**
+ * Strictly parse a non-negative safe integer for counts (total, unread_count, pagination).
+ */
+export function parseStrictNonNegativeInteger(raw) {
+  const parsedNumber = parseStrictNonNegativeNumber(raw)
+  if (parsedNumber === null || !Number.isInteger(parsedNumber)) {
+    return null
+  }
+  return parsedNumber
 }
 
 /**
@@ -86,9 +97,9 @@ export function normalizeListResponse(payload, itemsKey = 'items') {
 
   const rawTotal = payload.total
   if (rawTotal !== undefined) {
-    const parsedTotal = parseStrictNonNegativeNumber(rawTotal)
+    const parsedTotal = parseStrictNonNegativeInteger(rawTotal)
     if (parsedTotal === null) {
-      throw createInvalidResponseError('Expected non-negative numeric response.total')
+      throw createInvalidResponseError('Expected non-negative integer response.total')
     }
     return {
       items: rawItems,

@@ -22,21 +22,10 @@ async function refreshSessionToken(client) {
     return null
   }
   TokenStorage.set(data.access_token)
-  const nextRefreshToken =
-    typeof data.refresh_token === 'string' && data.refresh_token.trim() !== ''
-      ? data.refresh_token
-      : refreshToken
-  if (data.refresh_token) {
+  if (typeof data.refresh_token === 'string' && data.refresh_token.trim() !== '') {
     TokenStorage.setRefresh(data.refresh_token)
   }
-  window.dispatchEvent(
-    new CustomEvent(APP_DOM_EVENTS.AUTH_TOKEN_REFRESHED, {
-      detail: {
-        accessToken: data.access_token,
-        refreshToken: nextRefreshToken,
-      },
-    }),
-  )
+  window.dispatchEvent(new CustomEvent(APP_DOM_EVENTS.AUTH_TOKEN_REFRESHED))
   return data.access_token
 }
 

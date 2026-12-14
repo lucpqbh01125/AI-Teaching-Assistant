@@ -17,6 +17,7 @@ export default {
       method: 'POST',
       params,
       data,
+      skipAuthRetry: true,
       ...options,
     })
   },

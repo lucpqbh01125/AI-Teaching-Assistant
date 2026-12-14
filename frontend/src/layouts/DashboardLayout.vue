@@ -1,5 +1,6 @@
 <script setup>
 import { computed, defineAsyncComponent, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { useBreadcrumb, useResponsive } from '@/composables'
 import { useNotificationManager, useNotificationPoller } from '@/modules/Notification'
@@ -13,6 +14,7 @@ import Sidebar from '@/views/sections/Layout/Sidebar.vue'
 // Lazy-load ChatBox so marked + DOMPurify stay out of the main dashboard bundle
 const ChatBox = defineAsyncComponent(() => import('@/views/sections/ChatBox/index.vue'))
 
+const { t } = useI18n()
 const route = useRoute()
 const layoutStore = useLayoutStore()
 const { isDesktop } = useResponsive()
@@ -47,7 +49,7 @@ const shellClasses = computed(() => [
         v-if="layoutStore.isRouteLoading"
         class="app-route-progress"
         role="progressbar"
-        aria-label="Loading page"
+        :aria-label="t('common.loading')"
       />
       <Header />
 

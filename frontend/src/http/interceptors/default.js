@@ -92,14 +92,22 @@ export function applyDefaultInterceptors(
       const isAuthEndpoint = authExemptPaths.some((path) => requestUrl.includes(path))
 
       if (status === 401 && !isAuthEndpoint) {
+        const skipAuthRetry = Boolean(
+          originalRequest.skipAuthRetry || originalRequest.meta?.skipAuthRetry,
+        )
         const hasRefresh =
           typeof refreshAccessToken === 'function' && Boolean(tokenStorage?.getRefresh?.())
 
-        if (hasRefresh && !originalRequest._retry) {
+        if (hasRefresh && !originalRequest._retry && !skipAuthRetry) {
           if (isRefreshing) {
             return new Promise((resolve, reject) => {
               failedQueue.push({ resolve, reject })
             }).then((newToken) => {
+              if (originalRequest.signal?.aborted) {
+                const abortError = new Error('Request canceled')
+                abortError.code = 'ERR_CANCELED'
+                return Promise.reject(abortError)
+              }
               originalRequest._retry = true
               originalRequest.headers = originalRequest.headers || {}
               originalRequest.headers.Authorization = `Bearer ${newToken}`
@@ -117,6 +125,11 @@ export function applyDefaultInterceptors(
             }
             client.defaults.headers.common.Authorization = `Bearer ${newToken}`
             processQueue(null, newToken)
+            if (originalRequest.signal?.aborted) {
+              const abortError = new Error('Request canceled')
+              abortError.code = 'ERR_CANCELED'
+              return Promise.reject(abortError)
+            }
             originalRequest.headers = originalRequest.headers || {}
             originalRequest.headers.Authorization = `Bearer ${newToken}`
             return client(originalRequest)
@@ -129,7 +142,9 @@ export function applyDefaultInterceptors(
           }
         }
 
-        triggerUnauthorizedOnce(error)
+        if (!skipAuthRetry) {
+          triggerUnauthorizedOnce(error)
+        }
         return Promise.reject(error)
       }
 

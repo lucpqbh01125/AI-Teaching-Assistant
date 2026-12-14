@@ -12,38 +12,52 @@ from core.constants import CHAT_HISTORY_CONTEXT_LIMIT, CHAT_ROLE_AI, LLM_CONNECT
 logger = logging.getLogger(__name__)
 
 _shared_client: Optional[httpx.AsyncClient] = None
-_shared_client_loop_id: Optional[int] = None
+_shared_client_loop: Optional[asyncio.AbstractEventLoop] = None
 
 
-def _current_loop_id() -> Optional[int]:
+def _current_loop() -> Optional[asyncio.AbstractEventLoop]:
     try:
-        return id(asyncio.get_running_loop())
+        return asyncio.get_running_loop()
     except RuntimeError:
         return None
 
 
 def get_http_client() -> httpx.AsyncClient:
-    global _shared_client, _shared_client_loop_id
-    loop_id = _current_loop_id()
+    global _shared_client, _shared_client_loop
+    running_loop = _current_loop()
     if (
         _shared_client is None
         or _shared_client.is_closed
-        or _shared_client_loop_id != loop_id
+        or _shared_client_loop is not running_loop
     ):
+        stale_client = _shared_client
+        stale_loop = _shared_client_loop
+        if (
+            stale_client is not None
+            and not stale_client.is_closed
+            and stale_loop is not None
+            and not stale_loop.is_closed()
+        ):
+            try:
+                stale_loop.call_soon_threadsafe(
+                    lambda client=stale_client: asyncio.ensure_future(client.aclose())
+                )
+            except RuntimeError:
+                pass
         connect_timeout = min(LLM_CONNECT_TIMEOUT_SECONDS, float(settings.AI_TIMEOUT_SECONDS))
         _shared_client = httpx.AsyncClient(
             timeout=httpx.Timeout(float(settings.AI_TIMEOUT_SECONDS), connect=connect_timeout)
         )
-        _shared_client_loop_id = loop_id
+        _shared_client_loop = running_loop
     return _shared_client
 
 
 async def close_http_client() -> None:
-    global _shared_client, _shared_client_loop_id
+    global _shared_client, _shared_client_loop
     if _shared_client is not None and not _shared_client.is_closed:
         await _shared_client.aclose()
     _shared_client = None
-    _shared_client_loop_id = None
+    _shared_client_loop = None
 
 
 class LLMProvider:
@@ -91,7 +105,12 @@ class LLMProvider:
             )
             return None
         except Exception as exc:
-            logger.warning("LLM provider '%s' failed (%s)", provider, type(exc).__name__)
+            logger.warning(
+                "LLM provider '%s' failed (%s: %s)",
+                provider,
+                type(exc).__name__,
+                exc,
+            )
             return None
 
         return None

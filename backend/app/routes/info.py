@@ -1,6 +1,6 @@
 """System utility & diagnostic routes with internal-key protection for cache clearing."""
 
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Path, UploadFile
 
 from cache.redis_client import delete_cache
 from core.constants import PROTECTED_CACHE_KEY_PREFIXES
@@ -27,7 +27,7 @@ def get_server_time():
 
 @router.delete("/clear-cache/{key}")
 def clear_specific_cache(
-    key: str,
+    key: str = Path(..., min_length=1, max_length=255, pattern=r"^[A-Za-z0-9:._-]+$"),
     _: bool = Depends(require_internal_api_key),
 ):
     if key.startswith(PROTECTED_CACHE_KEY_PREFIXES):

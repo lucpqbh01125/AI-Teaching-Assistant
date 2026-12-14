@@ -37,11 +37,13 @@
             </template>
 
             <v-list>
-              <v-list-item @click="filterByType('all')">{{ t('documents.filterAll') }}</v-list-item>
-              <v-list-item @click="filterByType('PDF')">PDF</v-list-item>
-              <v-list-item @click="filterByType('DOCX')">DOCX</v-list-item>
-              <v-list-item @click="filterByType('PPTX')">PPTX</v-list-item>
-              <v-list-item @click="filterByType('Folder')">
+              <v-list-item @click="filterByType(DOCUMENT_FILTER_OPTIONS.ALL)">
+                {{ t('documents.filterAll') }}
+              </v-list-item>
+              <v-list-item @click="filterByType(DOCUMENT_FILTER_OPTIONS.PDF)">PDF</v-list-item>
+              <v-list-item @click="filterByType(DOCUMENT_FILTER_OPTIONS.DOCX)">DOCX</v-list-item>
+              <v-list-item @click="filterByType(DOCUMENT_FILTER_OPTIONS.PPTX)">PPTX</v-list-item>
+              <v-list-item @click="filterByType(DOCUMENT_FILTER_OPTIONS.FOLDER)">
                 {{ t('documents.filterFolder') }}
               </v-list-item>
             </v-list>
@@ -59,22 +61,22 @@
             </template>
 
             <v-list>
-              <v-list-item @click="updateSorting('date_desc')">
+              <v-list-item @click="updateSorting(DOCUMENT_SORT_OPTIONS.DATE_DESC)">
                 {{ t('documents.sortLatest') }}
               </v-list-item>
-              <v-list-item @click="updateSorting('date_asc')">
+              <v-list-item @click="updateSorting(DOCUMENT_SORT_OPTIONS.DATE_ASC)">
                 {{ t('documents.sortOldest') }}
               </v-list-item>
-              <v-list-item @click="updateSorting('name_asc')">
+              <v-list-item @click="updateSorting(DOCUMENT_SORT_OPTIONS.NAME_ASC)">
                 {{ t('documents.sortNameAsc') }}
               </v-list-item>
-              <v-list-item @click="updateSorting('name_desc')">
+              <v-list-item @click="updateSorting(DOCUMENT_SORT_OPTIONS.NAME_DESC)">
                 {{ t('documents.sortNameDesc') }}
               </v-list-item>
-              <v-list-item @click="updateSorting('size_desc')">
+              <v-list-item @click="updateSorting(DOCUMENT_SORT_OPTIONS.SIZE_DESC)">
                 {{ t('documents.sortSizeDesc') }}
               </v-list-item>
-              <v-list-item @click="updateSorting('size_asc')">
+              <v-list-item @click="updateSorting(DOCUMENT_SORT_OPTIONS.SIZE_ASC)">
                 {{ t('documents.sortSizeAsc') }}
               </v-list-item>
             </v-list>
@@ -242,7 +244,13 @@ import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useBreadcrumb, useResponsive } from '@/composables'
-import { ACCEPTED_DOCUMENT_EXTENSIONS, APP_ICONS, ROUTES } from '@/constants'
+import {
+  ACCEPTED_DOCUMENT_EXTENSIONS,
+  APP_ICONS,
+  DOCUMENT_FILTER_OPTIONS,
+  DOCUMENT_SORT_OPTIONS,
+  ROUTES,
+} from '@/constants'
 import { useDocuments } from '@/modules/Documents'
 import VBreadcrumb from '@/views/components/VBreadcrumb/VBreadcrumb.vue'
 import VButton from '@/views/components/VButton/VButton.vue'
@@ -305,7 +313,9 @@ const {
 
 const currentFolderName = computed(() => {
   if (!selectedFolderId.value) return ''
-  const folder = foldersList.value.find((f) => String(f.id) === String(selectedFolderId.value))
+  const folder = foldersList.value.find(
+    (folderItem) => String(folderItem.id) === String(selectedFolderId.value),
+  )
   return folder ? folder.name : t('common.unknownFolder')
 })
 
@@ -372,12 +382,18 @@ watch(
   { immediate: true },
 )
 
+watch(selectedFolderId, (folderId) => {
+  if (!folderId && route.query.folder) {
+    router.replace({ path: ROUTES.DOCUMENTS, query: {} })
+  }
+})
+
 onBeforeUnmount(clearDynamicBreadcrumbs)
 
 const activeFilterLabel = computed(() => {
-  if (selectedType.value === 'all') return t('documents.filterAll')
-  if (selectedType.value === 'Folder') return t('documents.filterFolder')
-  return selectedType.value
+  if (selectedType.value === DOCUMENT_FILTER_OPTIONS.ALL) return t('documents.filterAll')
+  if (selectedType.value === DOCUMENT_FILTER_OPTIONS.FOLDER) return t('documents.filterFolder')
+  return String(selectedType.value).toUpperCase()
 })
 
 const openCreateFolder = () => {
@@ -398,8 +414,8 @@ const updateSorting = (newSort) => {
 
 const clearDocumentFilters = () => {
   searchQuery.value = ''
-  if (selectedType.value !== 'all') {
-    filterByType('all')
+  if (selectedType.value !== DOCUMENT_FILTER_OPTIONS.ALL) {
+    filterByType(DOCUMENT_FILTER_OPTIONS.ALL)
   }
 }
 </script>

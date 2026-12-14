@@ -31,8 +31,11 @@ class BaseRepository(BaseRepositoryInterface[ModelT], Generic[ModelT]):
         self, skip: int = DEFAULT_SKIP, limit: int = DEFAULT_LIMIT
     ) -> List[ModelT]:
         safe_skip, safe_limit = clamp_pagination(skip, limit)
+        query = self.db.query(self.model)
+        if hasattr(self.model, "is_deleted"):
+            query = query.filter(self.model.is_deleted.is_(False))
         return (
-            self.db.query(self.model)
+            query
             .order_by(self.model.id)
             .offset(safe_skip)
             .limit(safe_limit)

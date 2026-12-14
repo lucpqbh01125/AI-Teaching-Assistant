@@ -9,7 +9,7 @@ from sqlalchemy.orm import Query, Session
 from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP, DEFAULT_TRASH_RETENTION_DAYS
 from models.document import Document
 from models.folder import Folder
-from repositories.base_repository import BaseRepository
+from repositories.base_repository import BaseRepository, clamp_pagination
 from repositories.interfaces.folder_repository_interface import FolderRepositoryInterface
 from schemas.folder import FolderCreate, FolderUpdate
 from utils.datetime_utils import utc_now
@@ -102,13 +102,14 @@ class FolderRepository(BaseRepository[Folder], FolderRepositoryInterface):
         include_deleted: bool = False,
         parent_id: Optional[int] = None,
     ) -> List[Folder]:
+        safe_skip, safe_limit = clamp_pagination(skip, limit)
         return (
             self._build_owner_query(
                 owner_id, include_deleted=include_deleted, parent_id=parent_id
             )
             .order_by(Folder.name, Folder.id)
-            .offset(skip)
-            .limit(limit)
+            .offset(safe_skip)
+            .limit(safe_limit)
             .all()
         )
 

@@ -1,4 +1,4 @@
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, getCurrentInstance, onBeforeUnmount } from 'vue'
 import {
   BASE_COLORS,
   DEFAULT_EVENT_COLOR,
@@ -159,8 +159,10 @@ export function useEventColors() {
       )
       if (eventElements.length === 0) return
 
-      const byId = new Map(events.map((e) => [String(e.id), e]))
-      const byTitle = new Map(events.map((e) => [String(e.title || '').trim(), e]))
+      const byId = new Map(events.map((eventItem) => [String(eventItem.id), eventItem]))
+      const byTitle = new Map(
+        events.map((eventItem) => [String(eventItem.title || '').trim(), eventItem]),
+      )
 
       eventElements.forEach((eventEl) => {
         const eventId = eventEl.getAttribute('data-event-id')
@@ -198,9 +200,9 @@ export function useEventColors() {
         eventEl.style.setProperty('border-color', color, 'important')
         eventEl.style.setProperty('border-inline-start-color', color, 'important')
         eventEl.style.setProperty('color', BASE_COLORS.white, 'important')
-        Array.from(eventEl.classList).forEach((cls) => {
-          if (cls.startsWith('event-type-') && cls !== safeClass) {
-            eventEl.classList.remove(cls)
+        Array.from(eventEl.classList).forEach((className) => {
+          if (className.startsWith('event-type-') && className !== safeClass) {
+            eventEl.classList.remove(className)
           }
         })
         eventEl.classList.add(safeClass)
@@ -236,9 +238,9 @@ export function useEventColors() {
     activeObserver = new MutationObserver((mutations) => {
       if (isApplyingStyles) return
       const hasAddedEventNodes = mutations.some(
-        (m) =>
-          m.type === 'childList' &&
-          Array.from(m.addedNodes).some(
+        (mutation) =>
+          mutation.type === 'childList' &&
+          Array.from(mutation.addedNodes).some(
             (node) =>
               node.nodeType === Node.ELEMENT_NODE &&
               (node.matches?.(
@@ -267,6 +269,10 @@ export function useEventColors() {
   const applyEventColorsWithObserver = (events = []) => {
     applyEventColors(events)
     setupColorObserver(events)
+  }
+
+  if (getCurrentInstance()) {
+    onBeforeUnmount(disconnectColorObserver)
   }
 
   return {

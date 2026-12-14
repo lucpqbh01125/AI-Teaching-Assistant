@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP
 from models.support_ticket import SupportTicket
-from repositories.base_repository import BaseRepository
+from repositories.base_repository import BaseRepository, clamp_pagination
 from repositories.interfaces.support_ticket_repository_interface import (
     SupportTicketRepositoryInterface,
 )
@@ -38,12 +38,13 @@ class SupportTicketRepository(BaseRepository[SupportTicket], SupportTicketReposi
     def list_by_user(
         self, user_id: int, *, skip: int = DEFAULT_SKIP, limit: int = DEFAULT_LIMIT
     ) -> List[SupportTicket]:
+        safe_skip, safe_limit = clamp_pagination(skip, limit)
         return (
             self.db.query(SupportTicket)
             .filter(SupportTicket.user_id == user_id)
             .order_by(desc(SupportTicket.created_at), desc(SupportTicket.id))
-            .offset(skip)
-            .limit(limit)
+            .offset(safe_skip)
+            .limit(safe_limit)
             .all()
         )
 

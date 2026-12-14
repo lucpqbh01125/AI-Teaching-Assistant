@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from core.constants import DEFAULT_LIMIT, DEFAULT_SKIP, TemplateCategory
 from models.template import Template
-from repositories.base_repository import BaseRepository
+from repositories.base_repository import BaseRepository, clamp_pagination
 from repositories.interfaces.template_repository_interface import (
     TemplateRepositoryInterface,
 )
@@ -44,13 +44,14 @@ class TemplateRepository(BaseRepository[Template], TemplateRepositoryInterface):
         limit: int = DEFAULT_LIMIT,
         category: Optional[str] = None,
     ) -> List[Template]:
+        safe_skip, safe_limit = clamp_pagination(skip, limit)
         query = self.db.query(Template).filter(Template.owner_id == owner_id)
         if category is not None:
             query = query.filter(Template.category == _normalize_category(category))
         return (
             query.order_by(desc(Template.updated_at), desc(Template.id))
-            .offset(skip)
-            .limit(limit)
+            .offset(safe_skip)
+            .limit(safe_limit)
             .all()
         )
 

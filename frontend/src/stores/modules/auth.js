@@ -15,6 +15,8 @@ export const useAuthStore = defineStore('auth', () => {
   const jwt = ref(TokenStorage.get())
   const refreshToken = ref(TokenStorage.getRefresh())
   const user = ref(null)
+  let sessionEpoch = 0
+  let fetchUserAbortController = null
 
   const isAuthenticated = computed(() => Boolean(jwt.value) && !isTokenExpired(jwt.value))
 
@@ -39,6 +41,9 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function clearSession() {
+    sessionEpoch += 1
+    fetchUserAbortController?.abort()
+    fetchUserAbortController = null
     setJwt(null)
     user.value = null
     useNotificationStore().reset()
@@ -57,14 +62,24 @@ export const useAuthStore = defineStore('auth', () => {
       user.value = null
       return null
     }
+    const activeEpoch = sessionEpoch
+    fetchUserAbortController?.abort()
+    fetchUserAbortController = new AbortController()
+    const signal = fetchUserAbortController.signal
     try {
-      const profile = await ProfileApi.getMe({ silentError: true })
+      const profile = await ProfileApi.getMe({ silentError: true, signal })
+      if (activeEpoch !== sessionEpoch || signal.aborted) {
+        return null
+      }
       if (!profile || typeof profile !== 'object' || Array.isArray(profile)) {
         throw createInvalidResponseError('Invalid user profile response')
       }
       setUser(profile)
       return profile
     } catch (error) {
+      if (activeEpoch !== sessionEpoch || signal.aborted) {
+        return null
+      }
       const status = error?.response?.status
       if (status === 401 || status === 403) {
         clearSession()
